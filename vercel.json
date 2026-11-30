@@ -1,13 +1,9 @@
 {
-  "functions": {
-    "api/whatsapp.js": {
-      "maxDuration": 60
-    }
-  },
-  "rewrites": [
+  "version": 2,
+  "routes": [
     {
-      "source": "/api/whatsapp/:action",
-      "destination": "/api/whatsapp?action=:action"
+      "src": "/(.*)",
+      "dest": "/$1"
     }
   ]
 }
