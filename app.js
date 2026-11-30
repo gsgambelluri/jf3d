@@ -132,14 +132,31 @@ window.lockApp = function () {
     const loginScreen = document.getElementById('login-screen');
     if (appCont) appCont.classList.add('auth-locked');
     if (loginScreen) loginScreen.classList.remove('hidden');
+
+    const authEmail = document.getElementById('auth-email');
+    const authPass = document.getElementById('auth-password');
+    const authPassConfirm = document.getElementById('auth-password-confirm');
+    if (authEmail) authEmail.disabled = false;
+    if (authPass) {
+        authPass.disabled = false;
+        authPass.type = 'password';
+    }
+    if (authPassConfirm) {
+        authPassConfirm.disabled = false;
+        authPassConfirm.type = 'password';
+    }
 };
 
 function clearAutofilledSearchInputs() {
     const searchIds = ['orders-search-input', 'dreq-search', 'internal-catalog-search', 'order-product-search'];
     let clearedAny = false;
+    const randSuffix = Math.random().toString(36).slice(2, 8);
     searchIds.forEach(id => {
         const el = document.getElementById(id);
-        if (el && el.value) {
+        if (!el) return;
+        el.setAttribute('autocomplete', 'one-time-code');
+        el.setAttribute('name', `jf3d_q_${id.replace(/-/g, '_')}_${randSuffix}`);
+        if (el.value && document.activeElement !== el) {
             el.value = '';
             clearedAny = true;
         }
@@ -156,6 +173,27 @@ window.unlockApp = function () {
     const loginScreen = document.getElementById('login-screen');
     if (appCont) appCont.classList.remove('auth-locked');
     if (loginScreen) loginScreen.classList.add('hidden');
+
+    // Neutralizar inputs de login ocultos para que el gestor de contraseñas del navegador
+    // no sugiera el correo guardado al hacer clic en los buscadores de la app
+    const authEmail = document.getElementById('auth-email');
+    const authPass = document.getElementById('auth-password');
+    const authPassConfirm = document.getElementById('auth-password-confirm');
+    if (authEmail) {
+        authEmail.value = '';
+        authEmail.disabled = true;
+    }
+    if (authPass) {
+        authPass.value = '';
+        authPass.type = 'hidden';
+        authPass.disabled = true;
+    }
+    if (authPassConfirm) {
+        authPassConfirm.value = '';
+        authPassConfirm.type = 'hidden';
+        authPassConfirm.disabled = true;
+    }
+
     clearAutofilledSearchInputs();
     setTimeout(clearAutofilledSearchInputs, 150);
     setTimeout(clearAutofilledSearchInputs, 600);

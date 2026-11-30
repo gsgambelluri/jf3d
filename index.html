@@ -419,8 +419,13 @@
                                 </select>
                                 <div style="position: relative; min-width: 210px; flex: 1; max-width: 280px;">
                                     <input type="search" id="orders-search-input" name="jf3d_orders_filter_q"
-                                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-                                        value="" readonly onfocus="this.removeAttribute('readonly')"
+                                        autocomplete="one-time-code" autocorrect="off" autocapitalize="off"
+                                        spellcheck="false" data-lpignore="true" data-1p-ignore="true"
+                                        data-form-type="other" value="" readonly
+                                        onmousedown="this.setAttribute('readonly','readonly')"
+                                        onclick="const el=this; setTimeout(()=>el.removeAttribute('readonly'), 30)"
+                                        onkeydown="this.removeAttribute('readonly')"
+                                        onblur="this.setAttribute('readonly','readonly')"
                                         placeholder="🔍 Buscar cliente, producto o #ID..." oninput="renderOrdersTable()"
                                         style="padding: 7px 26px 7px 10px; font-size: 12px; width: 100%; border-radius: 6px; background: rgba(10, 12, 16, 0.85); border: 1px solid var(--border-color); color: var(--text-primary); box-sizing: border-box;">
                                 </div>
@@ -442,13 +447,25 @@
                             <table>
                                 <thead>
                                     <tr>
-                                        <th onclick="toggleOrderTableSort('orderDate')" style="cursor:pointer; user-select:none;" title="Clic para ordenar por ID / Fecha">ID ↕</th>
-                                        <th onclick="toggleOrderTableSort('orderDate')" style="cursor:pointer; user-select:none;" title="Clic para ordenar por Fecha de Pedido">Fecha Pedido ↕</th>
-                                        <th onclick="toggleOrderTableSort('client')" style="cursor:pointer; user-select:none;" title="Clic para ordenar por Cliente">Cliente ↕</th>
+                                        <th onclick="toggleOrderTableSort('orderDate')"
+                                            style="cursor:pointer; user-select:none;"
+                                            title="Clic para ordenar por ID / Fecha">ID ↕</th>
+                                        <th onclick="toggleOrderTableSort('orderDate')"
+                                            style="cursor:pointer; user-select:none;"
+                                            title="Clic para ordenar por Fecha de Pedido">Fecha Pedido ↕</th>
+                                        <th onclick="toggleOrderTableSort('client')"
+                                            style="cursor:pointer; user-select:none;"
+                                            title="Clic para ordenar por Cliente">Cliente ↕</th>
                                         <th>Productos</th>
-                                        <th onclick="toggleOrderTableSort('qty')" style="text-align: center; cursor:pointer; user-select:none;" title="Clic para ordenar por Cantidad">Cant. ↕</th>
-                                        <th onclick="toggleOrderTableSort('price')" style="text-align: right; cursor:pointer; user-select:none;" title="Clic para ordenar por Valor a Cobrar">Valor a Cobrar ↕</th>
-                                        <th onclick="toggleOrderTableSort('deliveryDate')" style="cursor:pointer; user-select:none;" title="Clic para ordenar por Fecha de Entrega">Fecha Entrega ↕</th>
+                                        <th onclick="toggleOrderTableSort('qty')"
+                                            style="text-align: center; cursor:pointer; user-select:none;"
+                                            title="Clic para ordenar por Cantidad">Cant. ↕</th>
+                                        <th onclick="toggleOrderTableSort('price')"
+                                            style="text-align: right; cursor:pointer; user-select:none;"
+                                            title="Clic para ordenar por Valor a Cobrar">Valor a Cobrar ↕</th>
+                                        <th onclick="toggleOrderTableSort('deliveryDate')"
+                                            style="cursor:pointer; user-select:none;"
+                                            title="Clic para ordenar por Fecha de Entrega">Fecha Entrega ↕</th>
                                         <th>Estado</th>
                                         <th>Estado Pago</th>
                                         <th style="text-align: center;">Acciones</th>
@@ -545,9 +562,13 @@
                     <div
                         style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
                         <div style="position: relative; flex: 1; min-width: 240px; max-width: 400px;">
-                            <input type="search" id="dreq-search" name="jf3d_dreq_filter_q" autocomplete="off"
-                                autocorrect="off" autocapitalize="off" spellcheck="false" value="" readonly
-                                onfocus="this.removeAttribute('readonly')"
+                            <input type="search" id="dreq-search" name="jf3d_dreq_filter_q"
+                                autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false"
+                                data-lpignore="true" data-1p-ignore="true" data-form-type="other" value="" readonly
+                                onmousedown="this.setAttribute('readonly','readonly')"
+                                onclick="const el=this; setTimeout(()=>el.removeAttribute('readonly'), 30)"
+                                onkeydown="this.removeAttribute('readonly')"
+                                onblur="this.setAttribute('readonly','readonly')"
                                 placeholder="🔍 Buscar por nombre, observación o link..."
                                 oninput="renderDesignRequests()"
                                 style="padding: 8px 12px; font-size: 13px; width: 100%; border-radius: 6px; background: rgba(10, 12, 16, 0.85); border: 1px solid var(--border-color); color: var(--text-primary); box-sizing: border-box;">
@@ -1041,8 +1062,13 @@
                         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                             <div style="position: relative; display: flex; align-items: center;">
                                 <input type="search" id="internal-catalog-search" name="jf3d_internal_cat_filter_q"
-                                    autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-                                    value="" readonly onfocus="this.removeAttribute('readonly')"
+                                    autocomplete="one-time-code" autocorrect="off" autocapitalize="off"
+                                    spellcheck="false" data-lpignore="true" data-1p-ignore="true"
+                                    data-form-type="other" value="" readonly
+                                    onmousedown="this.setAttribute('readonly','readonly')"
+                                    onclick="const el=this; setTimeout(()=>el.removeAttribute('readonly'), 30)"
+                                    onkeydown="this.removeAttribute('readonly')"
+                                    onblur="this.setAttribute('readonly','readonly')"
                                     placeholder="🔍 Buscar producto en catálogo interno..."
                                     oninput="renderInternalProductTable()"
                                     style="padding: 6px 28px 6px 11px; font-size: 12px; width: 250px; max-width: 100%; border-radius: 6px; background: rgba(10, 12, 16, 0.85); border: 1px solid var(--border-color); color: var(--text-primary); box-sizing: border-box;">
@@ -1224,8 +1250,12 @@
                     </div>
                     <div style="position: relative; margin-bottom: 8px;">
                         <input type="search" id="order-product-search" name="jf3d_order_prod_filter_q"
-                            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value=""
-                            readonly onfocus="this.removeAttribute('readonly')"
+                            autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false"
+                            data-lpignore="true" data-1p-ignore="true" data-form-type="other" value="" readonly
+                            onmousedown="this.setAttribute('readonly','readonly')"
+                            onclick="const el=this; setTimeout(()=>el.removeAttribute('readonly'), 30)"
+                            onkeydown="this.removeAttribute('readonly')"
+                            onblur="this.setAttribute('readonly','readonly')"
                             placeholder="🔍 Buscar producto en el catálogo..." oninput="filterOrderProducts(this.value)"
                             style="padding: 9px 12px; font-size: 13px; width: 100%; border-radius: 6px; background: rgba(10, 12, 16, 0.85); border: 1px solid var(--border-color); color: var(--text-primary); box-sizing: border-box;">
                     </div>
@@ -1888,7 +1918,7 @@
     <!-- --- EXTERNAL MAMMOTH LIBRARIES & CORE SCRIPTS --- -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=4.1"></script>
+    <script src="app.js?v=4.2"></script>
     <script>
         // Smooth reveal controls for catalog creator specifically
         const fileObserver = new MutationObserver(() => {
@@ -1903,7 +1933,7 @@
 
         const previewSheets = document.getElementById('preview-sheets');
         if (previewSheets) {
-            fileOvere(previewSheets, { childList: true });
+            fileOvere(previewSheets,hiltrue });
     }
     </script>
 </body>
