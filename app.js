@@ -4510,6 +4510,22 @@ window.saveNewOrder = function () {
 };
 
 let currentOrderStatusFilter = 'all';
+let currentOrdersViewMode = localStorage.getItem('jf3d_orders_view_mode') || 'table';
+
+window.setOrdersViewMode = function (mode) {
+    currentOrdersViewMode = mode === 'cards' ? 'cards' : 'table';
+    try { localStorage.setItem('jf3d_orders_view_mode', currentOrdersViewMode); } catch (e) { }
+
+    const btnTable = document.getElementById('btn-orders-view-table');
+    const btnCards = document.getElementById('btn-orders-view-cards');
+    const tableWrapper = document.getElementById('orders-table-view-wrapper');
+    const cardsWrapper = document.getElementById('orders-cards-view-wrapper');
+
+    if (btnTable) btnTable.classList.toggle('active', currentOrdersViewMode === 'table');
+    if (btnCards) btnCards.classList.toggle('active', currentOrdersViewMode === 'cards');
+    if (tableWrapper) tableWrapper.style.display = currentOrdersViewMode === 'table' ? 'block' : 'none';
+    if (cardsWrapper) cardsWrapper.style.display = currentOrdersViewMode === 'cards' ? 'block' : 'none';
+};
 
 window.setOrderStatusFilter = function (statusValue) {
     currentOrderStatusFilter = statusValue || 'all';
@@ -4534,10 +4550,77 @@ window.resetOrdersFilters = function () {
     renderOrdersTable();
 };
 
+function getPrintStatusPillStyle(status) {
+    switch (status) {
+        case 'Laminando':
+            return 'background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35);';
+        case 'Imprimiendo':
+            return 'background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35);';
+        case 'Terminado':
+            return 'background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);';
+        case 'Entregado':
+            return 'background: rgba(148, 163, 184, 0.14); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3);';
+        case 'En Cola':
+        default:
+            return 'background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35);';
+    }
+}
+
+function getPaymentStatusPillStyle(payment) {
+    switch (payment) {
+        case 'Seña Pagada':
+            return 'background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35);';
+        case 'Pagado Completo':
+            return 'background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);';
+        case 'Pendiente':
+        default:
+            return 'background: rgba(239, 68, 68, 0.14); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.32);';
+    }
+}
+
+function buildOrderStatusSelectHtml(orderId, currentStatus) {
+    const statusOptions = [
+        { val: 'En Cola', label: '⏳ En Cola' },
+        { val: 'Laminando', label: '🧩 Laminando' },
+        { val: 'Imprimiendo', label: '🖨️ Imprimiendo' },
+        { val: 'Terminado', label: '✅ Terminado' },
+        { val: 'Entregado', label: '🚚 Entregado' }
+    ];
+    const pillStyle = getPrintStatusPillStyle(currentStatus);
+    let html = `<select onchange="updateOrderStatus('${orderId}', 'status', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 600; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${pillStyle}">`;
+    statusOptions.forEach(opt => {
+        const selected = (currentStatus || 'En Cola') === opt.val ? 'selected' : '';
+        html += `<option value="${opt.val}" ${selected} style="background:#0f172a; color:white;">${opt.label}</option>`;
+    });
+    html += `</select>`;
+    return html;
+}
+
+function buildOrderPaymentSelectHtml(orderId, currentPayment) {
+    const paymentOptions = [
+        { val: 'Pendiente', label: '⏳ Pendiente' },
+        { val: 'Seña Pagada', label: '💵 Seña Pagada' },
+        { val: 'Pagado Completo', label: '✅ Pagado' }
+    ];
+    const pillStyle = getPaymentStatusPillStyle(currentPayment);
+    let html = `<select onchange="updateOrderStatus('${orderId}', 'payment', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 600; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${pillStyle}">`;
+    paymentOptions.forEach(opt => {
+        const selected = (currentPayment || 'Pendiente') === opt.val ? 'selected' : '';
+        html += `<option value="${opt.val}" ${selected} style="background:#0f172a; color:white;">${opt.label}</option>`;
+    });
+    html += `</select>`;
+    return html;
+}
+
 window.renderOrdersTable = function () {
     const tbody = document.getElementById('orders-table-body');
+    const cardsGrid = document.getElementById('orders-cards-grid');
     if (!tbody) return;
     tbody.innerHTML = '';
+    if (cardsGrid) cardsGrid.innerHTML = '';
+
+    // Ensure current view mode visibility matches state
+    setOrdersViewMode(currentOrdersViewMode);
 
     const allOrders = appState.orders || [];
 
@@ -4564,13 +4647,15 @@ window.renderOrdersTable = function () {
     }
 
     if (allOrders.length === 0) {
+        const emptyMsg = 'No hay pedidos registrados en el sistema. Haz clic en "Nuevo Pedido" para comenzar.';
         tbody.innerHTML = `
             <tr>
-                <td colspan="12" style="text-align:center;color:var(--text-secondary);padding:40px;">
-                    No hay pedidos registrados en el sistema. Haz clic en "Nuevo Pedido" para comenzar.
-                </td>
+                <td colspan="10" style="text-align:center;color:var(--text-secondary);padding:40px;">${emptyMsg}</td>
             </tr>
         `;
+        if (cardsGrid) {
+            cardsGrid.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; color:var(--text-secondary); padding:40px; border:1px dashed var(--border-color); border-radius:10px;">${emptyMsg}</div>`;
+        }
         return;
     }
 
@@ -4596,34 +4681,21 @@ window.renderOrdersTable = function () {
     });
 
     if (filteredOrders.length === 0) {
+        const noMatchMsg = 'No se encontraron pedidos para los filtros seleccionados.';
         tbody.innerHTML = `
             <tr>
-                <td colspan="12" style="text-align:center;color:var(--text-secondary);padding:36px;">
-                    No se encontraron pedidos para los filtros seleccionados.
-                </td>
+                <td colspan="10" style="text-align:center;color:var(--text-secondary);padding:36px;">${noMatchMsg}</td>
             </tr>
         `;
+        if (cardsGrid) {
+            cardsGrid.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; color:var(--text-secondary); padding:36px; border:1px dashed var(--border-color); border-radius:10px;">${noMatchMsg}</div>`;
+        }
         return;
     }
 
     filteredOrders.forEach(order => {
-        const tr = document.createElement('tr');
-
-        const statusOptions = ['En Cola', 'Laminando', 'Imprimiendo', 'Terminado', 'Entregado'];
-        let statusSelectHtml = `<select onchange="updateOrderStatus('${order.id}', 'status', this.value)" style="padding: 4px; font-size:12px; width:auto; border-radius:4px; background:rgba(10, 12, 16, 0.8); color: white; border: 1px solid var(--border-color);">`;
-        statusOptions.forEach(opt => {
-            const selected = order.status === opt ? 'selected' : '';
-            statusSelectHtml += `<option value="${opt}" ${selected}>${opt}</option>`;
-        });
-        statusSelectHtml += `</select>`;
-
-        const paymentOptions = ['Pendiente', 'Seña Pagada', 'Pagado Completo'];
-        let paymentSelectHtml = `<select onchange="updateOrderStatus('${order.id}', 'payment', this.value)" style="padding: 4px; font-size:12px; width:auto; border-radius:4px; background:rgba(10, 12, 16, 0.8); color: white; border: 1px solid var(--border-color);">`;
-        paymentOptions.forEach(opt => {
-            const selected = order.payment === opt ? 'selected' : '';
-            paymentSelectHtml += `<option value="${opt}" ${selected}>${opt}</option>`;
-        });
-        paymentSelectHtml += `</select>`;
+        const statusSelectHtml = buildOrderStatusSelectHtml(order.id, order.status);
+        const paymentSelectHtml = buildOrderPaymentSelectHtml(order.id, order.payment);
 
         let formattedOrderDate = 'Sin fecha';
         const rawOrderDate = order.orderDate || (order.id && !isNaN(parseInt(order.id.replace('order_', ''))) ? new Date(parseInt(order.id.replace('order_', ''))).toISOString().split('T')[0] : order.date);
@@ -4643,60 +4715,264 @@ window.renderOrdersTable = function () {
 
         const quantity = Number(order.quantity || (order.products ? order.products.length : 1)) || 1;
         const finalPrice = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
-        const suggestedTotal = Number(order.suggestedTotalPrice !== undefined ? order.suggestedTotalPrice : finalPrice);
-        const suggestedUnit = Number(order.suggestedUnitPrice !== undefined ? order.suggestedUnitPrice : (quantity > 0 ? (suggestedTotal / quantity) : 0));
-
         const productsListText = Array.isArray(order.products) ? order.products.join(', ') : (order.products || '');
+        const prodImgSrc = findOrderProductImage(order);
+        const thumbHtml = prodImgSrc
+            ? `<img src="${prodImgSrc}" alt="Producto" style="width:28px; height:28px; object-fit:cover; border-radius:6px; border:1px solid var(--border-color); flex-shrink:0;">`
+            : `<span style="width:28px; height:28px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid var(--border-color); display:inline-flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0;">📦</span>`;
 
+        // 1. Render Compact Table Row (Option 1)
+        const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td><strong>#${order.id.slice(-4)}</strong></td>
+            <td style="white-space:nowrap;"><strong>#${order.id.slice(-4)}</strong></td>
             <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">📅 ${formattedOrderDate}</td>
             <td><strong style="color:var(--text-primary); font-size:13px;">${order.clientName}</strong></td>
-            <td style="max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${productsListText}">
-                ${productsListText}
+            <td style="max-width:210px;" title="${productsListText}">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    ${thumbHtml}
+                    <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12.5px;">${productsListText}</span>
+                </div>
             </td>
             <td style="text-align: center;">
-                <span class="badge" style="background:rgba(255,255,255,0.08); font-weight:700; font-size:12px; padding:3px 8px; border-radius:12px;">${quantity}</span>
-            </td>
-            <td style="text-align: right; white-space:nowrap; font-size:12px; color:var(--text-secondary);">
-                $ ${suggestedUnit.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </td>
-            <td style="text-align: right; white-space:nowrap; font-size:12px; color:var(--text-secondary);">
-                $ ${suggestedTotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <span class="badge" style="background:rgba(255,255,255,0.08); font-weight:700; font-size:12px; padding:3px 9px; border-radius:12px;">${quantity}</span>
             </td>
             <td style="text-align: right; white-space:nowrap;">
                 <strong style="color:var(--success); font-size:13.5px;">$ ${finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
             </td>
-            <td>
-                <div style="display:flex; align-items:center; gap:6px;">
-                    <span class="badge ${getPrintBadgeClass(order.status)}">${order.status}</span>
-                    ${statusSelectHtml}
-                </div>
-            </td>
-            <td>
-                <div style="display:flex; align-items:center; gap:6px;">
-                    <span class="badge ${getPaymentBadgeClass(order.payment)}">${order.payment}</span>
-                    ${paymentSelectHtml}
-                </div>
-            </td>
             <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">🚚 ${formattedDeliveryDate}</td>
-            <td style="text-align: center;">
-                <div style="display:inline-flex; gap:6px; align-items:center;">
-                    <button class="btn btn-secondary btn-small" onclick="shareOrderWhatsApp('${order.id}')" style="background:rgba(37,211,102,0.08); color:#25D366; border:1px solid rgba(37,211,102,0.3); width:auto; padding:4px 8px;" title="Enviar o reenviar resumen por WhatsApp">
+            <td style="white-space:nowrap;">${statusSelectHtml}</td>
+            <td style="white-space:nowrap;">${paymentSelectHtml}</td>
+            <td style="text-align: center; white-space:nowrap;">
+                <div style="display:inline-flex; gap:5px; align-items:center;">
+                    <button class="btn btn-secondary btn-small" onclick="openViewOrderModal('${order.id}')" style="background:rgba(0,153,255,0.1); color:var(--jf-blue); border:1px solid rgba(0,153,255,0.35); width:auto; padding:4px 9px; font-size:11.5px; font-weight:600;" title="Ver ficha completa del pedido">
+                        👁️ Ver
+                    </button>
+                    <button class="btn btn-secondary btn-small" onclick="shareOrderWhatsApp('${order.id}')" style="background:rgba(37,211,102,0.08); color:#25D366; border:1px solid rgba(37,211,102,0.3); width:auto; padding:4px 7px;" title="Enviar o reenviar resumen por WhatsApp">
                         📲
                     </button>
-                    <button class="btn btn-secondary btn-small" onclick="openEditOrderModal('${order.id}')" style="width:auto; padding:4px 8px;" title="Editar pedido">
-                        ✏️ Editar
+                    <button class="btn btn-secondary btn-small" onclick="openEditOrderModal('${order.id}')" style="width:auto; padding:4px 7px;" title="Editar pedido">
+                        ✏️
                     </button>
-                    <button class="btn btn-secondary btn-small" onclick="deleteOrder('${order.id}')" style="background:transparent; color:var(--danger); border:1px solid rgba(239,68,68,0.2); width:auto;" title="Eliminar pedido">
-                        Eliminar
+                    <button class="btn btn-secondary btn-small" onclick="deleteOrder('${order.id}')" style="background:transparent; color:var(--danger); border:1px solid rgba(239,68,68,0.25); width:auto; padding:4px 7px;" title="Eliminar pedido">
+                        🗑️
                     </button>
                 </div>
             </td>
         `;
-
         tbody.appendChild(tr);
+
+        // 2. Render Visual Card (Option 2)
+        if (cardsGrid) {
+            const card = document.createElement('div');
+            card.style.cssText = 'background: rgba(15, 18, 25, 0.75); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; transition: border-color 0.2s;';
+            card.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+                    <div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <span style="font-size:11.5px; font-family:monospace; font-weight:700; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,0.07); color:var(--text-secondary);">#${order.id.slice(-4)}</span>
+                            <strong style="font-size:14.5px; color:var(--text-primary);">${order.clientName}</strong>
+                        </div>
+                        <div style="font-size:11.5px; color:var(--text-secondary); margin-top:5px;">
+                            📅 Pedido: ${formattedOrderDate} &nbsp;➔&nbsp; 🚚 Entrega: <strong style="color:var(--text-primary);">${formattedDeliveryDate}</strong>
+                        </div>
+                    </div>
+                    <div style="text-align:right; flex-shrink:0;">
+                        <span style="font-size:10.5px; color:var(--text-secondary); display:block;">Valor a Cobrar</span>
+                        <strong style="font-size:15.5px; color:var(--success);">$ ${finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                    </div>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:rgba(10,12,16,0.65); border:1px solid var(--border-color); border-radius:8px; padding:9px 11px;">
+                    <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
+                        ${thumbHtml}
+                        <span style="font-size:12.5px; font-weight:500; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${productsListText}">${productsListText}</span>
+                    </div>
+                    <span class="badge" style="background:rgba(255,255,255,0.08); font-weight:700; font-size:11.5px; padding:3px 9px; border-radius:999px; flex-shrink:0;">${quantity} u.</span>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07);">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        ${statusSelectHtml}
+                        ${paymentSelectHtml}
+                    </div>
+                    <div style="display:flex; align-items:center; gap:5px; margin-left:auto;">
+                        <button class="btn btn-secondary btn-small" onclick="openViewOrderModal('${order.id}')" style="background:rgba(0,153,255,0.1); color:var(--jf-blue); border:1px solid rgba(0,153,255,0.35); width:auto; padding:4px 9px; font-size:11.5px; font-weight:600;" title="Ver ficha completa del pedido">
+                            👁️ Ver Ficha
+                        </button>
+                        <button class="btn btn-secondary btn-small" onclick="shareOrderWhatsApp('${order.id}')" style="background:rgba(37,211,102,0.08); color:#25D366; border:1px solid rgba(37,211,102,0.3); width:auto; padding:4px 7px;" title="Enviar por WhatsApp">
+                            📲
+                        </button>
+                        <button class="btn btn-secondary btn-small" onclick="openEditOrderModal('${order.id}')" style="width:auto; padding:4px 7px;" title="Editar pedido">
+                            ✏️
+                        </button>
+                        <button class="btn btn-secondary btn-small" onclick="deleteOrder('${order.id}')" style="background:transparent; color:var(--danger); border:1px solid rgba(239,68,68,0.25); width:auto; padding:4px 7px;" title="Eliminar pedido">
+                            🗑️
+                        </button>
+                    </div>
+                </div>
+            `;
+            cardsGrid.appendChild(card);
+        }
     });
+};
+
+window.openViewOrderModal = function (orderId) {
+    const order = (appState.orders || []).find(o => o.id === orderId);
+    if (!order) return;
+
+    const modal = document.getElementById('modal-view-order');
+    const titleEl = document.getElementById('view-order-modal-title');
+    const bodyEl = document.getElementById('view-order-modal-body');
+    const btnEdit = document.getElementById('view-order-btn-edit');
+    const btnWa = document.getElementById('view-order-btn-whatsapp');
+    if (!modal || !bodyEl) return;
+
+    if (titleEl) {
+        titleEl.textContent = `Ficha del Pedido #${order.id.slice(-4)} — ${order.clientName}`;
+    }
+    if (btnEdit) {
+        btnEdit.onclick = () => {
+            closeViewOrderModal();
+            openEditOrderModal(order.id);
+        };
+    }
+    if (btnWa) {
+        btnWa.onclick = () => {
+            shareOrderWhatsApp(order.id);
+        };
+    }
+
+    const rawOrderDate = order.orderDate || (order.id && !isNaN(parseInt(order.id.replace('order_', ''))) ? new Date(parseInt(order.id.replace('order_', ''))).toISOString().split('T')[0] : order.date);
+    const formattedOrderDate = formatDateDisplay(rawOrderDate);
+    const formattedDeliveryDate = formatDateDisplay(order.deliveryDate || order.date);
+
+    const quantity = Number(order.quantity || (order.products ? order.products.length : 1)) || 1;
+    const finalPrice = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
+    const suggestedTotal = Number(order.suggestedTotalPrice !== undefined ? order.suggestedTotalPrice : finalPrice);
+    const suggestedUnit = Number(order.suggestedUnitPrice !== undefined ? order.suggestedUnitPrice : (quantity > 0 ? (suggestedTotal / quantity) : 0));
+    const diff = finalPrice - suggestedTotal;
+
+    let diffBadgeHtml = `<span style="color:var(--text-secondary); font-size:11.5px;">Igual al precio sugerido</span>`;
+    if (Math.abs(diff) >= 0.01) {
+        if (diff < 0) {
+            diffBadgeHtml = `<span style="color:#fbbf24; font-size:11.5px; font-weight:600;">Descuento aplicado: - $ ${Math.abs(diff).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`;
+        } else {
+            diffBadgeHtml = `<span style="color:#38bdf8; font-size:11.5px; font-weight:600;">Adicional sobre sugerido: + $ ${diff.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`;
+        }
+    }
+
+    // Build detailed items breakdown
+    const internalList = appState.internalProducts || [];
+    const itemsToDisplay = [];
+    if (Array.isArray(order.items) && order.items.length > 0) {
+        order.items.forEach(it => {
+            const matchProd = internalList.find(p => p.title && it.title && p.title.trim().toLowerCase() === it.title.trim().toLowerCase());
+            itemsToDisplay.push({
+                title: it.title || 'Producto',
+                qty: Number(it.quantity || 1),
+                unitSug: Number(it.unitSuggestedPrice !== undefined ? it.unitSuggestedPrice : (matchProd?.suggestedPrice || suggestedUnit)),
+                weightGrams: Number(it.weightGrams || (matchProd?.weightGrams ? matchProd.weightGrams * (it.quantity || 1) : 0)),
+                imageSrc: matchProd?.imageSrc || ''
+            });
+        });
+    } else if (Array.isArray(order.products) && order.products.length > 0) {
+        order.products.forEach(rawStr => {
+            const str = String(rawStr || '').trim();
+            const m = str.match(/^(\d+)x\s+(.+)$/i);
+            const qty = m ? parseInt(m[1], 10) : 1;
+            const title = m ? m[2].trim() : str;
+            const matchProd = internalList.find(p => p.title && p.title.trim().toLowerCase() === title.toLowerCase());
+            itemsToDisplay.push({
+                title,
+                qty,
+                unitSug: Number(matchProd?.suggestedPrice || suggestedUnit),
+                weightGrams: Number(matchProd?.weightGrams ? matchProd.weightGrams * qty : 0),
+                imageSrc: matchProd?.imageSrc || ''
+            });
+        });
+    }
+
+    let itemsRowsHtml = '';
+    itemsToDisplay.forEach(it => {
+        const subTotal = it.qty * it.unitSug;
+        const thumb = it.imageSrc
+            ? `<img src="${it.imageSrc}" alt="${it.title}" style="width:38px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--border-color); flex-shrink:0;">`
+            : `<div style="width:38px; height:38px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid var(--border-color); display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0;">📦</div>`;
+        itemsRowsHtml += `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; background:rgba(10,12,16,0.55); border:1px solid var(--border-color); border-radius:8px;">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                    ${thumb}
+                    <div style="min-width:0;">
+                        <strong style="font-size:13px; color:var(--text-primary); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${it.title}</strong>
+                        <span style="font-size:11px; color:var(--text-secondary);">
+                            Cant: <strong>${it.qty} u.</strong> &nbsp;•&nbsp; Unit. Sug.: $ ${it.unitSug.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            ${it.weightGrams > 0 ? ` &nbsp;•&nbsp; ⚖️ ${it.weightGrams.toFixed(0)}g` : ''}
+                        </span>
+                    </div>
+                </div>
+                <div style="text-align:right; flex-shrink:0;">
+                    <strong style="font-size:12.5px; color:var(--text-primary);">$ ${subTotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
+            </div>
+        `;
+    });
+
+    const filamentBadgeText = order.filamentDeducted
+        ? '✅ Filamento descontado automáticamente del inventario'
+        : '⏳ Filamento pendiente de descontar (se descuenta al marcar Terminado / Entregado)';
+
+    bodyEl.innerHTML = `
+        <!-- Tarjeta Financiera Principal -->
+        <div style="background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(0,153,255,0.1)); border: 1px solid rgba(16,185,129,0.3); border-radius: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+            <div>
+                <span style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600; letter-spacing: 0.5px;">Valor Final a Cobrar</span>
+                <h2 style="font-size: 24px; font-weight: 700; color: var(--success); margin: 2px 0;">$ ${finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</h2>
+                ${diffBadgeHtml}
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+                <div>${buildOrderStatusSelectHtml(order.id, order.status)}</div>
+                <div>${buildOrderPaymentSelectHtml(order.id, order.payment)}</div>
+            </div>
+        </div>
+
+        <!-- Grilla de Valores Sugeridos y Fechas -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px;">
+            <div style="background: rgba(10, 12, 16, 0.6); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px;">
+                <span style="font-size: 11px; color: var(--text-secondary); display: block;">Val. Unit. Sugerido</span>
+                <strong style="font-size: 14px; color: var(--text-primary);">$ ${suggestedUnit.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+            </div>
+            <div style="background: rgba(10, 12, 16, 0.6); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px;">
+                <span style="font-size: 11px; color: var(--text-secondary); display: block;">Total Sugerido (${quantity} u.)</span>
+                <strong style="font-size: 14px; color: var(--text-primary);">$ ${suggestedTotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+            </div>
+            <div style="background: rgba(10, 12, 16, 0.6); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px;">
+                <span style="font-size: 11px; color: var(--text-secondary); display: block;">📅 Fecha Pedido</span>
+                <strong style="font-size: 13.5px; color: var(--text-primary);">${formattedOrderDate}</strong>
+            </div>
+            <div style="background: rgba(10, 12, 16, 0.6); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px;">
+                <span style="font-size: 11px; color: var(--text-secondary); display: block;">🚚 Fecha Entrega</span>
+                <strong style="font-size: 13.5px; color: var(--text-primary);">${formattedDeliveryDate}</strong>
+            </div>
+        </div>
+
+        <!-- Desglose de Productos del Pedido -->
+        <div style="display:flex; flex-direction:column; gap:8px;">
+            <strong style="font-size:12px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.4px;">📦 Productos Incluidos (${quantity} unidades en total)</strong>
+            ${itemsRowsHtml}
+        </div>
+
+        <!-- Estado de Stock de Filamento -->
+        <div style="font-size: 11.5px; color: var(--text-secondary); background: rgba(10, 12, 16, 0.5); border: 1px solid var(--border-color); border-radius: 8px; padding: 9px 12px;">
+            🧵 ${filamentBadgeText}
+        </div>
+    `;
+
+    modal.classList.add('active');
+};
+
+window.closeViewOrderModal = function () {
+    const modal = document.getElementById('modal-view-order');
+    if (modal) modal.classList.remove('active');
 };
 
 window.updateOrderStatus = function (id, field, value) {
@@ -4711,6 +4987,10 @@ window.updateOrderStatus = function (id, field, value) {
         saveStateToStorage();
         renderOrdersTable();
         updateDashboardData();
+        const viewModal = document.getElementById('modal-view-order');
+        if (viewModal && viewModal.classList.contains('active')) {
+            openViewOrderModal(id);
+        }
         if (typeof pushOrderToCloud === 'function') pushOrderToCloud(order);
     }
 };
