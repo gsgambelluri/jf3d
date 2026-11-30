@@ -4510,11 +4510,22 @@ window.saveNewOrder = function () {
 };
 
 let currentOrderStatusFilter = 'all';
-let currentOrdersViewMode = localStorage.getItem('jf3d_orders_view_mode') || 'table';
+let currentOrdersViewMode = localStorage.getItem('jf3d_orders_view_mode_v2') || 'cards';
+
+function isOrderDeleted(order) {
+    return !!(order && (order.deleted || order.status === 'Eliminado'));
+}
+
+function normalizeActiveOrderStatus(rawStatus) {
+    if (rawStatus === 'Terminado' || rawStatus === 'Entregado' || rawStatus === 'Eliminado') {
+        return rawStatus;
+    }
+    return 'En Cola';
+}
 
 window.setOrdersViewMode = function (mode) {
-    currentOrdersViewMode = mode === 'cards' ? 'cards' : 'table';
-    try { localStorage.setItem('jf3d_orders_view_mode', currentOrdersViewMode); } catch (e) { }
+    currentOrdersViewMode = mode === 'table' ? 'table' : 'cards';
+    try { localStorage.setItem('jf3d_orders_view_mode_v2', currentOrdersViewMode); } catch (e) { }
 
     const btnTable = document.getElementById('btn-orders-view-table');
     const btnCards = document.getElementById('btn-orders-view-cards');
@@ -4551,15 +4562,13 @@ window.resetOrdersFilters = function () {
 };
 
 function getPrintStatusPillStyle(status) {
-    switch (status) {
-        case 'Laminando':
-            return 'background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35);';
-        case 'Imprimiendo':
-            return 'background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35);';
+    switch (normalizeActiveOrderStatus(status)) {
         case 'Terminado':
             return 'background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);';
         case 'Entregado':
             return 'background: rgba(148, 163, 184, 0.14); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3);';
+        case 'Eliminado':
+            return 'background: rgba(239, 68, 68, 0.14); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35);';
         case 'En Cola':
         default:
             return 'background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35);';
@@ -4579,17 +4588,19 @@ function getPaymentStatusPillStyle(payment) {
 }
 
 function buildOrderStatusSelectHtml(orderId, currentStatus) {
+    const normalized = normalizeActiveOrderStatus(currentStatus);
+    if (normalized === 'Eliminado') {
+        return `<span style="padding: 4px 10px; font-size: 11.5px; font-weight: 700; border-radius: 999px; display: inline-block; ${getPrintStatusPillStyle('Eliminado')}">🗑️ Eliminado</span>`;
+    }
     const statusOptions = [
         { val: 'En Cola', label: '⏳ En Cola' },
-        { val: 'Laminando', label: '🧩 Laminando' },
-        { val: 'Imprimiendo', label: '🖨️ Imprimiendo' },
         { val: 'Terminado', label: '✅ Terminado' },
         { val: 'Entregado', label: '🚚 Entregado' }
     ];
-    const pillStyle = getPrintStatusPillStyle(currentStatus);
+    const pillStyle = getPrintStatusPillStyle(normalized);
     let html = `<select onchange="updateOrderStatus('${orderId}', 'status', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 600; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${pillStyle}">`;
     statusOptions.forEach(opt => {
-        const selected = (currentStatus || 'En Cola') === opt.val ? 'selected' : '';
+        const selected = normalized === opt.val ? 'selected' : '';
         html += `<option value="${opt.val}" ${selected} style="background:#0f172a; color:white;">${opt.label}</option>`;
     });
     html += `</select>`;
@@ -4623,22 +4634,24 @@ window.renderOrdersTable = function () {
     setOrdersViewMode(currentOrdersViewMode);
 
     const allOrders = appState.orders || [];
+    const activeOrdersList = allOrders.filter(o => !isOrderDeleted(o));
+    const deletedOrdersList = allOrders.filter(o => isOrderDeleted(o));
 
     // Update status tab counters
     const setCounter = (id, val) => {
         const el = document.getElementById(id);
         if (el) el.textContent = val;
     };
-    setCounter('count-order-all', allOrders.length);
-    setCounter('count-order-cola', allOrders.filter(o => (o.status || 'En Cola') === 'En Cola').length);
-    setCounter('count-order-laminando', allOrders.filter(o => o.status === 'Laminando').length);
-    setCounter('count-order-imprimiendo', allOrders.filter(o => o.status === 'Imprimiendo').length);
-    setCounter('count-order-terminado', allOrders.filter(o => o.status === 'Terminado').length);
-    setCounter('count-order-entregado', allOrders.filter(o => o.status === 'Entregado').length);
+    setCounter('count-order-all', activeOrdersList.length);
+    setCounter('count-order-cola', activeOrdersList.filter(o => normalizeActiveOrderStatus(o.status) === 'En Cola').length);
+    setCounter('count-order-terminado', activeOrdersList.filter(o => normalizeActiveOrderStatus(o.status) === 'Terminado').length);
+    setCounter('count-order-entregado', activeOrdersList.filter(o => normalizeActiveOrderStatus(o.status) === 'Entregado').length);
+    setCounter('count-order-eliminado', deletedOrdersList.length);
 
     const paymentFilter = document.getElementById('orders-filter-payment')?.value || 'all';
     const rawSearch = (document.getElementById('orders-search-input')?.value || '').trim();
     const searchQuery = normalizeSearchStr(rawSearch);
+    const isViewingTrash = currentOrderStatusFilter === 'Eliminado';
 
     const resetBtn = document.getElementById('btn-reset-orders-filters');
     if (resetBtn) {
@@ -4646,8 +4659,8 @@ window.renderOrdersTable = function () {
         resetBtn.style.display = hasActiveFilter ? 'inline-flex' : 'none';
     }
 
-    if (allOrders.length === 0) {
-        const emptyMsg = 'No hay pedidos registrados en el sistema. Haz clic en "Nuevo Pedido" para comenzar.';
+    if (!isViewingTrash && activeOrdersList.length === 0) {
+        const emptyMsg = 'No hay pedidos activos en el sistema. Haz clic en "Nuevo Pedido" para comenzar.';
         tbody.innerHTML = `
             <tr>
                 <td colspan="10" style="text-align:center;color:var(--text-secondary);padding:40px;">${emptyMsg}</td>
@@ -4660,12 +4673,18 @@ window.renderOrdersTable = function () {
     }
 
     const filteredOrders = allOrders.filter(order => {
-        const orderStatus = order.status || 'En Cola';
-        const orderPayment = order.payment || 'Pendiente';
-
-        if (currentOrderStatusFilter !== 'all' && orderStatus !== currentOrderStatusFilter) {
-            return false;
+        const deleted = isOrderDeleted(order);
+        if (isViewingTrash) {
+            if (!deleted) return false;
+        } else {
+            if (deleted) return false;
+            const orderStatus = normalizeActiveOrderStatus(order.status);
+            if (currentOrderStatusFilter !== 'all' && orderStatus !== currentOrderStatusFilter) {
+                return false;
+            }
         }
+
+        const orderPayment = order.payment || 'Pendiente';
         if (paymentFilter !== 'all' && orderPayment !== paymentFilter) {
             return false;
         }
@@ -4681,7 +4700,9 @@ window.renderOrdersTable = function () {
     });
 
     if (filteredOrders.length === 0) {
-        const noMatchMsg = 'No se encontraron pedidos para los filtros seleccionados.';
+        const noMatchMsg = isViewingTrash
+            ? '🗑️ No hay pedidos en la papelera de eliminados.'
+            : 'No se encontraron pedidos para los filtros seleccionados.';
         tbody.innerHTML = `
             <tr>
                 <td colspan="10" style="text-align:center;color:var(--text-secondary);padding:36px;">${noMatchMsg}</td>
@@ -4694,7 +4715,8 @@ window.renderOrdersTable = function () {
     }
 
     filteredOrders.forEach(order => {
-        const statusSelectHtml = buildOrderStatusSelectHtml(order.id, order.status);
+        const deleted = isOrderDeleted(order);
+        const statusSelectHtml = buildOrderStatusSelectHtml(order.id, deleted ? 'Eliminado' : order.status);
         const paymentSelectHtml = buildOrderPaymentSelectHtml(order.id, order.payment);
 
         let formattedOrderDate = 'Sin fecha';
@@ -4721,8 +4743,36 @@ window.renderOrdersTable = function () {
             ? `<img src="${prodImgSrc}" alt="Producto" style="width:28px; height:28px; object-fit:cover; border-radius:6px; border:1px solid var(--border-color); flex-shrink:0;">`
             : `<span style="width:28px; height:28px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid var(--border-color); display:inline-flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0;">📦</span>`;
 
+        const actionsButtonsHtml = deleted
+            ? `
+                <button class="btn btn-secondary btn-small" onclick="openViewOrderModal('${order.id}')" style="background:rgba(0,153,255,0.1); color:var(--jf-blue); border:1px solid rgba(0,153,255,0.35); width:auto; padding:4px 9px; font-size:11.5px; font-weight:600;" title="Ver ficha completa del pedido eliminado">
+                    👁️ Ver Ficha
+                </button>
+                <button class="btn btn-secondary btn-small" onclick="restoreDeletedOrder('${order.id}')" style="background:rgba(16,185,129,0.12); color:#34d399; border:1px solid rgba(16,185,129,0.35); width:auto; padding:4px 9px; font-size:11.5px; font-weight:600;" title="Restaurar pedido a la lista activa">
+                    ♻️ Restaurar
+                </button>
+                <button class="btn btn-secondary btn-small" onclick="permanentlyDeleteOrder('${order.id}')" style="background:transparent; color:var(--danger); border:1px solid rgba(239,68,68,0.3); width:auto; padding:4px 8px; font-size:11px;" title="Eliminar definitivamente de la base de datos">
+                    ❌ Borrar Definitivo
+                </button>
+            `
+            : `
+                <button class="btn btn-secondary btn-small" onclick="openViewOrderModal('${order.id}')" style="background:rgba(0,153,255,0.1); color:var(--jf-blue); border:1px solid rgba(0,153,255,0.35); width:auto; padding:4px 9px; font-size:11.5px; font-weight:600;" title="Ver ficha completa del pedido">
+                    👁️ Ver
+                </button>
+                <button class="btn btn-secondary btn-small" onclick="shareOrderWhatsApp('${order.id}')" style="background:rgba(37,211,102,0.08); color:#25D366; border:1px solid rgba(37,211,102,0.3); width:auto; padding:4px 7px;" title="Enviar o reenviar resumen por WhatsApp">
+                    📲
+                </button>
+                <button class="btn btn-secondary btn-small" onclick="openEditOrderModal('${order.id}')" style="width:auto; padding:4px 7px;" title="Editar pedido">
+                    ✏️
+                </button>
+                <button class="btn btn-secondary btn-small" onclick="deleteOrder('${order.id}')" style="background:transparent; color:var(--danger); border:1px solid rgba(239,68,68,0.25); width:auto; padding:4px 7px;" title="Mover pedido a Eliminados">
+                    🗑️
+                </button>
+            `;
+
         // 1. Render Compact Table Row (Option 1)
         const tr = document.createElement('tr');
+        if (deleted) tr.style.opacity = '0.82';
         tr.innerHTML = `
             <td style="white-space:nowrap;"><strong>#${order.id.slice(-4)}</strong></td>
             <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">📅 ${formattedOrderDate}</td>
@@ -4744,27 +4794,17 @@ window.renderOrdersTable = function () {
             <td style="white-space:nowrap;">${paymentSelectHtml}</td>
             <td style="text-align: center; white-space:nowrap;">
                 <div style="display:inline-flex; gap:5px; align-items:center;">
-                    <button class="btn btn-secondary btn-small" onclick="openViewOrderModal('${order.id}')" style="background:rgba(0,153,255,0.1); color:var(--jf-blue); border:1px solid rgba(0,153,255,0.35); width:auto; padding:4px 9px; font-size:11.5px; font-weight:600;" title="Ver ficha completa del pedido">
-                        👁️ Ver
-                    </button>
-                    <button class="btn btn-secondary btn-small" onclick="shareOrderWhatsApp('${order.id}')" style="background:rgba(37,211,102,0.08); color:#25D366; border:1px solid rgba(37,211,102,0.3); width:auto; padding:4px 7px;" title="Enviar o reenviar resumen por WhatsApp">
-                        📲
-                    </button>
-                    <button class="btn btn-secondary btn-small" onclick="openEditOrderModal('${order.id}')" style="width:auto; padding:4px 7px;" title="Editar pedido">
-                        ✏️
-                    </button>
-                    <button class="btn btn-secondary btn-small" onclick="deleteOrder('${order.id}')" style="background:transparent; color:var(--danger); border:1px solid rgba(239,68,68,0.25); width:auto; padding:4px 7px;" title="Eliminar pedido">
-                        🗑️
-                    </button>
+                    ${actionsButtonsHtml}
                 </div>
             </td>
         `;
         tbody.appendChild(tr);
 
-        // 2. Render Visual Card (Option 2)
+        // 2. Render Visual Card (Option 2 - Default)
         if (cardsGrid) {
             const card = document.createElement('div');
-            card.style.cssText = 'background: rgba(15, 18, 25, 0.75); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; transition: border-color 0.2s;';
+            const borderCol = deleted ? 'rgba(239, 68, 68, 0.3)' : 'var(--border-color)';
+            card.style.cssText = `background: rgba(15, 18, 25, 0.75); border: 1px solid ${borderCol}; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; transition: border-color 0.2s;`;
             card.innerHTML = `
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
                     <div>
@@ -4796,18 +4836,7 @@ window.renderOrdersTable = function () {
                         ${paymentSelectHtml}
                     </div>
                     <div style="display:flex; align-items:center; gap:5px; margin-left:auto;">
-                        <button class="btn btn-secondary btn-small" onclick="openViewOrderModal('${order.id}')" style="background:rgba(0,153,255,0.1); color:var(--jf-blue); border:1px solid rgba(0,153,255,0.35); width:auto; padding:4px 9px; font-size:11.5px; font-weight:600;" title="Ver ficha completa del pedido">
-                            👁️ Ver Ficha
-                        </button>
-                        <button class="btn btn-secondary btn-small" onclick="shareOrderWhatsApp('${order.id}')" style="background:rgba(37,211,102,0.08); color:#25D366; border:1px solid rgba(37,211,102,0.3); width:auto; padding:4px 7px;" title="Enviar por WhatsApp">
-                            📲
-                        </button>
-                        <button class="btn btn-secondary btn-small" onclick="openEditOrderModal('${order.id}')" style="width:auto; padding:4px 7px;" title="Editar pedido">
-                            ✏️
-                        </button>
-                        <button class="btn btn-secondary btn-small" onclick="deleteOrder('${order.id}')" style="background:transparent; color:var(--danger); border:1px solid rgba(239,68,68,0.25); width:auto; padding:4px 7px;" title="Eliminar pedido">
-                            🗑️
-                        </button>
+                        ${actionsButtonsHtml}
                     </div>
                 </div>
             `;
@@ -4996,12 +5025,46 @@ window.updateOrderStatus = function (id, field, value) {
 };
 
 window.deleteOrder = function (id) {
-    if (confirm('¿Estás seguro de que deseas eliminar este pedido?')) {
-        appState.orders = appState.orders.filter(o => o.id !== id);
+    const order = (appState.orders || []).find(o => o.id === id);
+    if (!order) return;
+    if (confirm('¿Deseas mover este pedido a la sección de Eliminados? (Podrás consultarlo o restaurarlo cuando quieras)')) {
+        order.deleted = true;
+        order.previousStatus = order.status && order.status !== 'Eliminado' ? order.status : 'En Cola';
+        order.status = 'Eliminado';
+        order.deletedAt = new Date().toISOString();
+
         saveStateToStorage();
         renderOrdersTable();
         updateDashboardData();
+        closeViewOrderModal();
+        if (typeof pushOrderToCloud === 'function') pushOrderToCloud(order);
+        showToast('🗑️ Pedido movido a Eliminados.');
+    }
+};
+
+window.restoreDeletedOrder = function (id) {
+    const order = (appState.orders || []).find(o => o.id === id);
+    if (!order) return;
+    order.deleted = false;
+    order.status = normalizeActiveOrderStatus(order.previousStatus === 'Eliminado' ? 'En Cola' : (order.previousStatus || 'En Cola'));
+    order.deletedAt = null;
+
+    saveStateToStorage();
+    renderOrdersTable();
+    updateDashboardData();
+    if (typeof pushOrderToCloud === 'function') pushOrderToCloud(order);
+    showToast('♻️ Pedido restaurado a la lista de pedidos activos.');
+};
+
+window.permanentlyDeleteOrder = function (id) {
+    if (confirm('⚠️ ¿Estás seguro de eliminar este pedido DEFINITIVAMENTE? Esta acción no se puede deshacer.')) {
+        appState.orders = (appState.orders || []).filter(o => o.id !== id);
+        saveStateToStorage();
+        renderOrdersTable();
+        updateDashboardData();
+        closeViewOrderModal();
         if (typeof deleteOrderFromCloud === 'function') deleteOrderFromCloud(id);
+        showToast('Pedido eliminado definitivamente.');
     }
 };
 
@@ -5416,6 +5479,7 @@ window.updateDashboardData = function () {
 
     if (appState.orders) {
         appState.orders.forEach(o => {
+            if (isOrderDeleted(o)) return;
             const orderPrice = o.finalPrice !== undefined ? o.finalPrice : (o.totalPrice || 0);
             totalRevenue += orderPrice;
             if (o.status !== 'Entregado') {
@@ -5448,7 +5512,7 @@ window.updateDashboardData = function () {
     const dashTable = document.getElementById('dashboard-orders-table');
     if (dashTable) {
         dashTable.innerHTML = '';
-        const activeOrders = (appState.orders || []).filter(o => o.status !== 'Entregado').slice(0, 5);
+        const activeOrders = (appState.orders || []).filter(o => !isOrderDeleted(o) && o.status !== 'Entregado').slice(0, 5);
 
         if (activeOrders.length === 0) {
             dashTable.innerHTML = `
