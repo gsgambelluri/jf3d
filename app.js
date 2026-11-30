@@ -3,10 +3,12 @@ let appState = {
     products: [],
     imagePool: [], // Stores all extracted unique base64 images
     selectedProductForImgChange: null, // Track which product is changing image
-    orders: [],      // array of { id, clientName, products: [], totalPrice, status, payment, date, filamentDeducted }
+    orders: [],      // array of { id, clientName, products: [], totalPrice, status, payment, date, filamentDeducted, depositAmount, customProductionCost }
     designRequests: [], // array of { id, title, client, description, urls: [], status, completed, date, createdAt, completedAt }
     inventory: [],   // array of { id, brand, material, color, cost, weightGrams, remainingGrams }
     internalProducts: [], // New state storage for cost calculator items (Internal Catalog)
+    cashMovements: [], // array of { id, type: 'expense'|'income', date, category, description, amount }
+    orderFinancialMeta: {}, // map of orderId -> { depositAmount, customProductionCost, deleted, previousStatus }
     whatsappSettings: {
         notifyOnNewOrder: true,
         notifyOnNewCost: true,
@@ -148,7 +150,7 @@ window.lockApp = function () {
 };
 
 function clearAutofilledSearchInputs() {
-    const searchIds = ['orders-search-input', 'dreq-search', 'internal-catalog-search', 'order-product-search'];
+    const searchIds = ['orders-search-input', 'dreq-search', 'internal-catalog-search', 'order-product-search', 'cash-orders-search'];
     let clearedAny = false;
     const randSuffix = Math.random().toString(36).slice(2, 8);
     searchIds.forEach(id => {
@@ -663,12 +665,30 @@ window.syncFromCloud = async function () {
                 cloudSettings.forEach(s => {
                     if (s.key === 'costSettings') appState.costSettings = s.value;
                     if (s.key === 'appSettings') appState.settings = { ...appState.settings, ...s.value };
+                    if (s.key === 'cashMovements' && Array.isArray(s.value)) {
+                        appState.cashMovements = s.value;
+                    }
+                    if (s.key === 'orderFinancialMeta' && s.value && typeof s.value === 'object') {
+                        appState.orderFinancialMeta = s.value;
+                    }
                     if (s.key === 'whatsappSettings' && s.value) {
                         appState.whatsappSettings = {
                             ...appState.whatsappSettings,
                             ...s.value
                         };
                         try { localStorage.setItem('jf3d_whatsapp_settings', JSON.stringify(appState.whatsappSettings)); } catch (e) { }
+                    }
+                });
+            }
+
+            if (appState.orders && appState.orderFinancialMeta) {
+                appState.orders.forEach(o => {
+                    const meta = appState.orderFinancialMeta[o.id];
+                    if (meta) {
+                        if (meta.depositAmount !== undefined) o.depositAmount = meta.depositAmount;
+                        if (meta.customProductionCost !== undefined) o.customProductionCost = meta.customProductionCost;
+                        if (meta.deleted !== undefined) o.deleted = meta.deleted;
+                        if (meta.previousStatus !== undefined) o.previousStatus = meta.previousStatus;
                     }
                 });
             }
@@ -680,6 +700,7 @@ window.syncFromCloud = async function () {
             updateFilamentDropdown();
             renderInventoryGrid();
             renderOrdersTable();
+            if (typeof renderCashModule === 'function') renderCashModule();
             renderDesignRequests();
             renderInternalProductTable();
             renderProductCardsInEditor();
@@ -878,6 +899,20 @@ window.pushSettingsToCloud = async function () {
             await supabaseClient.from('app_settings').upsert({
                 key: 'whatsappSettings',
                 value: appState.whatsappSettings,
+                updated_at: new Date().toISOString()
+            });
+        }
+        if (Array.isArray(appState.cashMovements)) {
+            await supabaseClient.from('app_settings').upsert({
+                key: 'cashMovements',
+                value: appState.cashMovements,
+                updated_at: new Date().toISOString()
+            });
+        }
+        if (appState.orderFinancialMeta) {
+            await supabaseClient.from('app_settings').upsert({
+                key: 'orderFinancialMeta',
+                value: appState.orderFinancialMeta,
                 updated_at: new Date().toISOString()
             });
         }
@@ -2985,6 +3020,7 @@ window.switchModule = function (moduleName) {
         const sectionLabels = {
             'dashboard': '📊 Inicio',
             'orders': '📦 Pedidos',
+            'cash': '💰 Caja',
             'design-requests': '🎨 Diseños y Costos',
             'catalog': '📖 Catálogo',
             'calculator': '🧮 Calculadora',
@@ -3012,6 +3048,8 @@ window.switchModule = function (moduleName) {
         updateDashboardData();
     } else if (moduleName === 'orders') {
         renderOrdersTable();
+    } else if (moduleName === 'cash') {
+        if (typeof renderCashModule === 'function') renderCashModule();
     } else if (moduleName === 'design-requests') {
         renderDesignRequests();
     } else if (moduleName === 'calculator') {
@@ -4166,6 +4204,14 @@ window.openNewOrderModal = function () {
         finalPriceInput.dataset.userModified = 'false';
     }
 
+    const depositInput = document.getElementById('order-deposit-amount');
+    if (depositInput) {
+        depositInput.value = '0.00';
+        depositInput.dataset.userModified = 'false';
+    }
+    const depositBox = document.getElementById('order-deposit-box');
+    if (depositBox) depositBox.style.display = 'none';
+
     const productListBox = document.getElementById('order-product-list');
     if (productListBox) {
         productListBox.innerHTML = '';
@@ -4310,6 +4356,67 @@ window.openEditOrderModal = function (orderId) {
         finalPriceInput.value = finalPrice.toFixed(2);
         finalPriceInput.dataset.userModified = Math.abs(finalPrice - suggestedTotal) > 0.01 ? 'true' : 'false';
     }
+
+    const depositInput = document.getElementById('order-deposit-amount');
+    if (depositInput) {
+        const savedDeposit = (order.depositAmount !== undefined && order.depositAmount !== null && !isNaN(Number(order.depositAmount)) && Number(order.depositAmount) > 0)
+            ? Number(order.depositAmount)
+            : Number((finalPrice * 0.5).toFixed(2));
+        depositInput.value = savedDeposit.toFixed(2);
+        depositInput.dataset.userModified = (order.depositAmount !== undefined && order.depositAmount !== null) ? 'true' : 'false';
+    }
+    onOrderPaymentTypeChange();
+};
+
+window.onOrderPaymentTypeChange = function () {
+    const payVal = document.getElementById('order-payment')?.value || 'Pendiente';
+    const depositBox = document.getElementById('order-deposit-box');
+    const depositInput = document.getElementById('order-deposit-amount');
+    const finalPrice = Math.max(0, parseFloat(document.getElementById('order-final-price')?.value || 0) || 0);
+
+    if (depositBox) {
+        if (payVal === 'Seña Pagada') {
+            depositBox.style.display = 'block';
+            if (depositInput && (!depositInput.dataset.userModified || depositInput.dataset.userModified === 'false' || (parseFloat(depositInput.value) || 0) <= 0)) {
+                depositInput.value = (finalPrice * 0.5).toFixed(2);
+            }
+            updateOrderDepositBalancePreview();
+        } else {
+            depositBox.style.display = 'none';
+        }
+    }
+};
+
+window.onOrderFinalPriceInput = function () {
+    const payVal = document.getElementById('order-payment')?.value || 'Pendiente';
+    const depositInput = document.getElementById('order-deposit-amount');
+    const finalPrice = Math.max(0, parseFloat(document.getElementById('order-final-price')?.value || 0) || 0);
+    if (payVal === 'Seña Pagada' && depositInput) {
+        if (!depositInput.dataset.userModified || depositInput.dataset.userModified === 'false') {
+            depositInput.value = (finalPrice * 0.5).toFixed(2);
+        }
+        updateOrderDepositBalancePreview();
+    }
+};
+
+window.setOrderDepositPercentage = function (pct) {
+    const finalPrice = Math.max(0, parseFloat(document.getElementById('order-final-price')?.value || 0) || 0);
+    const depositInput = document.getElementById('order-deposit-amount');
+    if (depositInput) {
+        depositInput.value = ((finalPrice * (Number(pct) || 50)) / 100).toFixed(2);
+        depositInput.dataset.userModified = 'true';
+        updateOrderDepositBalancePreview();
+    }
+};
+
+window.updateOrderDepositBalancePreview = function () {
+    const finalPrice = Math.max(0, parseFloat(document.getElementById('order-final-price')?.value || 0) || 0);
+    const depositVal = Math.max(0, parseFloat(document.getElementById('order-deposit-amount')?.value || 0) || 0);
+    const remaining = Math.max(0, finalPrice - depositVal);
+    const previewEl = document.getElementById('order-deposit-remaining-preview');
+    if (previewEl) {
+        previewEl.textContent = `$ ${remaining.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
 };
 
 window.recalculateOrderTotals = function () {
@@ -4358,6 +4465,7 @@ window.recalculateOrderTotals = function () {
             finalPriceInput.value = total.toFixed(2);
         }
     }
+    if (typeof onOrderFinalPriceInput === 'function') onOrderFinalPriceInput();
 };
 
 window.onOrderFinancialChange = function (source) {
@@ -4375,6 +4483,7 @@ window.onOrderFinancialChange = function (source) {
     if (finalPriceInput && (!finalPriceInput.dataset.userModified || finalPriceInput.dataset.userModified === 'false')) {
         finalPriceInput.value = totalSug.toFixed(2);
     }
+    if (typeof onOrderFinalPriceInput === 'function') onOrderFinalPriceInput();
 };
 
 window.syncOrderSuggestedPrice = function () {
@@ -4390,6 +4499,7 @@ window.syncOrderSuggestedPrice = function () {
 
     finalPriceInput.value = totalSug.toFixed(2);
     finalPriceInput.dataset.userModified = 'false';
+    if (typeof onOrderFinalPriceInput === 'function') onOrderFinalPriceInput();
     showToast('Valor a cobrar igualado al valor total sugerido.');
 };
 
@@ -4508,6 +4618,10 @@ window.saveNewOrder = function () {
 
     const finalPriceInput = document.getElementById('order-final-price');
     const finalPrice = Math.max(0, parseFloat(finalPriceInput?.value || suggestedTotalPrice) || 0);
+    const rawDepositVal = parseFloat(document.getElementById('order-deposit-amount')?.value || 0) || 0;
+    const depositAmount = payment === 'Seña Pagada'
+        ? Math.min(finalPrice, Math.max(0, rawDepositVal > 0 ? rawDepositVal : Number((finalPrice * 0.5).toFixed(2))))
+        : (payment === 'Pagado Completo' ? finalPrice : 0);
     const editId = (document.getElementById('order-edit-id')?.value || '').trim();
 
     if (!appState.orders) appState.orders = [];
@@ -4527,9 +4641,12 @@ window.saveNewOrder = function () {
             existingOrder.products = productsStrings;
             existingOrder.items = checkedItems;
             existingOrder.payment = payment;
+            existingOrder.depositAmount = Number(depositAmount.toFixed(2));
+            syncOrderFinancialMeta(existingOrder);
 
             saveStateToStorage();
             renderOrdersTable();
+            if (typeof renderCashModule === 'function') renderCashModule();
             updateDashboardData();
             closeNewOrderModal();
             if (typeof pushOrderToCloud === 'function') pushOrderToCloud(existingOrder);
@@ -4553,13 +4670,16 @@ window.saveNewOrder = function () {
         items: checkedItems,
         status: 'En Cola',
         payment,
+        depositAmount: Number(depositAmount.toFixed(2)),
         filamentDeducted: false
     };
 
     appState.orders.push(newOrder);
+    syncOrderFinancialMeta(newOrder);
 
     saveStateToStorage();
     renderOrdersTable();
+    if (typeof renderCashModule === 'function') renderCashModule();
     updateDashboardData();
     closeNewOrderModal();
     if (typeof pushOrderToCloud === 'function') pushOrderToCloud(newOrder);
@@ -4919,6 +5039,11 @@ window.renderOrdersTable = function () {
             `;
 
         // 1. Render Compact Table Row (Option 1)
+        const finInfo = getOrderFinancialBreakdown(order);
+        const depositSubBadge = order.payment === 'Seña Pagada'
+            ? `<div style="font-size:10.5px; color:#38bdf8; margin-top:2px; cursor:pointer;" onclick="openOrderCashAdjustModal('${order.id}')" title="Clic para ajustar monto de seña">Seña: $ ${finInfo.collectedAmount.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} • Resta: $ ${finInfo.pendingAmount.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ✏️</div>`
+            : '';
+
         const tr = document.createElement('tr');
         if (deleted) tr.style.opacity = '0.82';
         tr.innerHTML = `
@@ -4936,6 +5061,7 @@ window.renderOrdersTable = function () {
             </td>
             <td style="text-align: right; white-space:nowrap;">
                 <strong style="color:var(--success); font-size:13.5px;">$ ${finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                ${depositSubBadge}
             </td>
             <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">🚚 ${formattedDeliveryDate}</td>
             <td style="white-space:nowrap;">${statusSelectHtml}</td>
@@ -4967,6 +5093,7 @@ window.renderOrdersTable = function () {
                     <div style="text-align:right; flex-shrink:0;">
                         <span style="font-size:10.5px; color:var(--text-secondary); display:block;">Valor a Cobrar</span>
                         <strong style="font-size:15.5px; color:var(--success);">$ ${finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                        ${depositSubBadge}
                     </div>
                 </div>
 
@@ -5098,6 +5225,8 @@ window.openViewOrderModal = function (orderId) {
         ? '✅ Filamento descontado automáticamente del inventario'
         : '⏳ Filamento pendiente de descontar (se descuenta al marcar Terminado / Entregado)';
 
+    const fin = getOrderFinancialBreakdown(order);
+
     bodyEl.innerHTML = `
         <!-- Tarjeta Financiera Principal -->
         <div style="background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(0,153,255,0.1)); border: 1px solid rgba(16,185,129,0.3); border-radius: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
@@ -5109,6 +5238,34 @@ window.openViewOrderModal = function (orderId) {
             <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
                 <div>${buildOrderStatusSelectHtml(order.id, order.status)}</div>
                 <div>${buildOrderPaymentSelectHtml(order.id, order.payment)}</div>
+            </div>
+        </div>
+
+        <!-- Desglose de Caja y Ganancia Real del Pedido -->
+        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 11px 13px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <strong style="font-size: 11.5px; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px;">💰 Estado en Caja y Rentabilidad</strong>
+                <button type="button" class="btn btn-secondary btn-small" onclick="closeViewOrderModal(); openOrderCashAdjustModal('${order.id}')" style="width: auto; padding: 3px 9px; font-size: 11px;">
+                    💵 Ajustar Seña / Costo
+                </button>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px;">
+                <div style="background: rgba(10,12,16,0.55); padding: 8px; border-radius: 6px; border: 1px solid var(--border-color);">
+                    <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">💵 Ingresado</span>
+                    <strong style="font-size: 13.5px; color: #38bdf8;">$ ${fin.collectedAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
+                <div style="background: rgba(10,12,16,0.55); padding: 8px; border-radius: 6px; border: 1px solid var(--border-color);">
+                    <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">⏳ Pendiente</span>
+                    <strong style="font-size: 13.5px; color: ${fin.pendingAmount > 0 ? '#fbbf24' : 'var(--text-secondary)'};">$ ${fin.pendingAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
+                <div style="background: rgba(10,12,16,0.55); padding: 8px; border-radius: 6px; border: 1px solid var(--border-color);">
+                    <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">🧱 Costo Prod.</span>
+                    <strong style="font-size: 13.5px; color: #f87171;">$ ${fin.productionCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
+                <div style="background: rgba(10,12,16,0.55); padding: 8px; border-radius: 6px; border: 1px solid rgba(16,185,129,0.3);">
+                    <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">📈 Ganancia Total</span>
+                    <strong style="font-size: 13.5px; color: var(--success);">$ ${fin.projectedProfit.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
             </div>
         </div>
 
@@ -5161,14 +5318,33 @@ window.updateOrderStatus = function (id, field, value) {
             deductFilamentForOrder(order);
         }
 
+        if (field === 'payment') {
+            const finalP = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
+            if (value === 'Pagado Completo') {
+                order.depositAmount = finalP;
+            } else if (value === 'Pendiente') {
+                order.depositAmount = 0;
+            } else if (value === 'Seña Pagada') {
+                if (!order.depositAmount || order.depositAmount <= 0 || order.depositAmount >= finalP) {
+                    order.depositAmount = Number((finalP * 0.5).toFixed(2));
+                }
+            }
+        }
+
+        syncOrderFinancialMeta(order);
         saveStateToStorage();
         renderOrdersTable();
+        if (typeof renderCashModule === 'function') renderCashModule();
         updateDashboardData();
         const viewModal = document.getElementById('modal-view-order');
         if (viewModal && viewModal.classList.contains('active')) {
             openViewOrderModal(id);
         }
         if (typeof pushOrderToCloud === 'function') pushOrderToCloud(order);
+
+        if (field === 'payment' && value === 'Seña Pagada') {
+            openOrderCashAdjustModal(id);
+        }
     }
 };
 
@@ -5180,9 +5356,11 @@ window.deleteOrder = function (id) {
         order.previousStatus = order.status && order.status !== 'Eliminado' ? order.status : 'En Cola';
         order.status = 'Eliminado';
         order.deletedAt = new Date().toISOString();
+        syncOrderFinancialMeta(order);
 
         saveStateToStorage();
         renderOrdersTable();
+        if (typeof renderCashModule === 'function') renderCashModule();
         updateDashboardData();
         closeViewOrderModal();
         if (typeof pushOrderToCloud === 'function') pushOrderToCloud(order);
@@ -5196,9 +5374,11 @@ window.restoreDeletedOrder = function (id) {
     order.deleted = false;
     order.status = normalizeActiveOrderStatus(order.previousStatus === 'Eliminado' ? 'En Cola' : (order.previousStatus || 'En Cola'));
     order.deletedAt = null;
+    syncOrderFinancialMeta(order);
 
     saveStateToStorage();
     renderOrdersTable();
+    if (typeof renderCashModule === 'function') renderCashModule();
     updateDashboardData();
     if (typeof pushOrderToCloud === 'function') pushOrderToCloud(order);
     showToast('♻️ Pedido restaurado a la lista de pedidos activos.');
@@ -5207,13 +5387,697 @@ window.restoreDeletedOrder = function (id) {
 window.permanentlyDeleteOrder = function (id) {
     if (confirm('⚠️ ¿Estás seguro de eliminar este pedido DEFINITIVAMENTE? Esta acción no se puede deshacer.')) {
         appState.orders = (appState.orders || []).filter(o => o.id !== id);
+        if (appState.orderFinancialMeta && appState.orderFinancialMeta[id]) {
+            delete appState.orderFinancialMeta[id];
+        }
         saveStateToStorage();
         renderOrdersTable();
+        if (typeof renderCashModule === 'function') renderCashModule();
         updateDashboardData();
         closeViewOrderModal();
         if (typeof deleteOrderFromCloud === 'function') deleteOrderFromCloud(id);
         showToast('Pedido eliminado definitivamente.');
     }
+};
+
+// --- MÓDULO DE CAJA, INGRESOS COBRADOS, PENDIENTES Y GANANCIA REAL ---
+let currentCashOrdersFilter = 'all';
+
+function syncOrderFinancialMeta(order) {
+    if (!order || !order.id) return;
+    if (!appState.orderFinancialMeta || typeof appState.orderFinancialMeta !== 'object') {
+        appState.orderFinancialMeta = {};
+    }
+    appState.orderFinancialMeta[order.id] = {
+        depositAmount: order.depositAmount,
+        customProductionCost: order.customProductionCost,
+        deleted: !!order.deleted,
+        previousStatus: order.previousStatus || null
+    };
+}
+
+function getInternalProductUnitNetCost(prod) {
+    if (!prod) return 0;
+    if (prod.netCost !== undefined && prod.netCost !== null && Number(prod.netCost) > 0) {
+        return Number(prod.netCost);
+    }
+    const sumParts = (Number(prod.materialCost) || 0) +
+        (Number(prod.electricityCost) || 0) +
+        (Number(prod.depreciationCost) || 0) +
+        (Number(prod.errorMarginCost) || 0);
+    if (sumParts > 0) return sumParts;
+    const sug = Number(prod.suggestedPrice) || 0;
+    const markup = Number(prod.markupPercent !== undefined ? prod.markupPercent : (appState.costSettings?.markupPercent || 150));
+    return sug > 0 ? (sug / (1 + (markup / 100))) : 0;
+}
+
+window.calculateOrderAutoProductionCost = function (order) {
+    if (!order) return 0;
+    const internalList = appState.internalProducts || [];
+    const defaultMarkup = Number(appState.costSettings?.markupPercent || 150);
+    const finalPrice = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
+    const quantity = Math.max(1, Number(order.quantity || 1));
+    const fallbackUnitSug = Number(order.suggestedUnitPrice !== undefined ? order.suggestedUnitPrice : (finalPrice / quantity));
+
+    let totalCost = 0;
+    let matchedAnyItem = false;
+
+    if (Array.isArray(order.items) && order.items.length > 0) {
+        order.items.forEach(it => {
+            const qty = Math.max(1, Number(it.quantity || 1));
+            const titleLower = String(it.title || '').trim().toLowerCase();
+            const matchProd = internalList.find(p => p.title && p.title.trim().toLowerCase() === titleLower);
+            if (matchProd) {
+                totalCost += getInternalProductUnitNetCost(matchProd) * qty;
+            } else {
+                const unitSug = Number(it.unitSuggestedPrice !== undefined ? it.unitSuggestedPrice : fallbackUnitSug);
+                totalCost += (unitSug / (1 + (defaultMarkup / 100))) * qty;
+            }
+            matchedAnyItem = true;
+        });
+    } else if (Array.isArray(order.products) && order.products.length > 0) {
+        order.products.forEach(rawStr => {
+            const str = String(rawStr || '').trim();
+            if (!str) return;
+            const m = str.match(/^(\d+)x\s+(.+)$/i);
+            const qty = m ? Math.max(1, parseInt(m[1], 10)) : 1;
+            const title = m ? m[2].trim() : str;
+            const matchProd = internalList.find(p => p.title && p.title.trim().toLowerCase() === title.toLowerCase());
+            if (matchProd) {
+                totalCost += getInternalProductUnitNetCost(matchProd) * qty;
+            } else {
+                totalCost += (fallbackUnitSug / (1 + (defaultMarkup / 100))) * qty;
+            }
+            matchedAnyItem = true;
+        });
+    }
+
+    if (!matchedAnyItem) {
+        const sugTotal = Number(order.suggestedTotalPrice !== undefined ? order.suggestedTotalPrice : finalPrice);
+        totalCost = sugTotal / (1 + (defaultMarkup / 100));
+    }
+
+    return Number(Math.max(0, totalCost).toFixed(2));
+};
+
+window.getOrderFinancialBreakdown = function (order) {
+    if (!order) {
+        return {
+            finalPrice: 0,
+            collectedAmount: 0,
+            pendingAmount: 0,
+            autoProductionCost: 0,
+            productionCost: 0,
+            isCustomCost: false,
+            realProfitCollected: 0,
+            projectedProfit: 0
+        };
+    }
+
+    const finalPrice = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
+    const payment = order.payment || 'Pendiente';
+
+    let collectedAmount = 0;
+    let pendingAmount = 0;
+
+    if (payment === 'Pagado Completo') {
+        collectedAmount = finalPrice;
+        pendingAmount = 0;
+    } else if (payment === 'Seña Pagada') {
+        const hasValidDeposit = order.depositAmount !== undefined && order.depositAmount !== null && !isNaN(Number(order.depositAmount)) && Number(order.depositAmount) > 0;
+        const rawDeposit = hasValidDeposit ? Number(order.depositAmount) : Number((finalPrice * 0.5).toFixed(2));
+        collectedAmount = Math.min(finalPrice, Math.max(0, rawDeposit));
+        pendingAmount = Math.max(0, Number((finalPrice - collectedAmount).toFixed(2)));
+    } else {
+        collectedAmount = 0;
+        pendingAmount = finalPrice;
+    }
+
+    const autoProductionCost = calculateOrderAutoProductionCost(order);
+    const isCustomCost = order.customProductionCost !== undefined && order.customProductionCost !== null && !isNaN(Number(order.customProductionCost));
+    const productionCost = isCustomCost ? Math.max(0, Number(order.customProductionCost)) : autoProductionCost;
+
+    // Cost attributable to what has already been collected (if order has a payment/deposit, deduct its production cost; if still 0% paid, 0 collected so far)
+    const realProfitCollected = collectedAmount > 0 ? Number((collectedAmount - productionCost).toFixed(2)) : 0;
+    const projectedProfit = Number((finalPrice - productionCost).toFixed(2));
+
+    return {
+        finalPrice: Number(finalPrice.toFixed(2)),
+        collectedAmount: Number(collectedAmount.toFixed(2)),
+        pendingAmount: Number(pendingAmount.toFixed(2)),
+        autoProductionCost: Number(autoProductionCost.toFixed(2)),
+        productionCost: Number(productionCost.toFixed(2)),
+        isCustomCost,
+        realProfitCollected,
+        projectedProfit
+    };
+};
+
+function isDateWithinCashPeriod(dateStr, period, fromStr, toStr) {
+    if (!period || period === 'all') return true;
+    if (!dateStr) return true;
+    const cleanDate = String(dateStr).split('T')[0];
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+
+    if (period === 'today') {
+        return cleanDate === todayStr;
+    }
+    if (period === 'month') {
+        const ym = todayStr.slice(0, 7);
+        return cleanDate.slice(0, 7) === ym;
+    }
+    if (period === 'week') {
+        const d = new Date(cleanDate + 'T00:00:00');
+        const diffDays = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
+        return diffDays >= -1 && diffDays <= 7.5;
+    }
+    if (period === 'custom') {
+        if (fromStr && cleanDate < fromStr) return false;
+        if (toStr && cleanDate > toStr) return false;
+        return true;
+    }
+    return true;
+}
+
+window.onCashPeriodFilterChange = function () {
+    const period = document.getElementById('cash-period-filter')?.value || 'all';
+    const customBox = document.getElementById('cash-custom-dates-box');
+    if (customBox) {
+        customBox.style.display = period === 'custom' ? 'flex' : 'none';
+    }
+    renderCashModule();
+};
+
+window.setCashOrdersFilter = function (filterVal) {
+    currentCashOrdersFilter = filterVal || 'all';
+    document.querySelectorAll('[id^="cash-filter-"]').forEach(btn => btn.classList.remove('active'));
+    const activeBtn = document.getElementById(`cash-filter-${currentCashOrdersFilter}`);
+    if (activeBtn) activeBtn.classList.add('active');
+    renderCashModule();
+};
+
+window.renderCashModule = function () {
+    const ordersTbody = document.getElementById('cash-orders-table-body');
+    const movTbody = document.getElementById('cash-movements-table-body');
+    if (!ordersTbody) return;
+
+    const period = document.getElementById('cash-period-filter')?.value || 'all';
+    const dateFrom = document.getElementById('cash-date-from')?.value || '';
+    const dateTo = document.getElementById('cash-date-to')?.value || '';
+    const rawSearch = (document.getElementById('cash-orders-search')?.value || '').trim();
+    const searchQuery = normalizeSearchStr(rawSearch);
+
+    // 1. Filter active (non-deleted) orders by period
+    const activeOrdersInPeriod = (appState.orders || []).filter(o => {
+        if (isOrderDeleted(o)) return false;
+        const rawOrderDate = o.orderDate || (o.id && !isNaN(parseInt(o.id.replace('order_', ''))) ? new Date(parseInt(o.id.replace('order_', ''))).toISOString().split('T')[0] : o.date);
+        return isDateWithinCashPeriod(rawOrderDate, period, dateFrom, dateTo);
+    });
+
+    // 2. Filter manual cash movements by period
+    const movementsInPeriod = (appState.cashMovements || []).filter(m => {
+        return isDateWithinCashPeriod(m.date, period, dateFrom, dateTo);
+    });
+
+    // 3. Aggregate financial totals
+    let totalOrdersBilled = 0;
+    let totalCollectedFromPaidFull = 0;
+    let totalCollectedFromDeposits = 0;
+    let totalPendingFromUnpaid = 0;
+    let totalPendingFromDeposits = 0;
+    let totalCostOfCollectedOrders = 0;
+    let totalCostAllOrders = 0;
+
+    let countAll = activeOrdersInPeriod.length;
+    let countUnpaid = 0;
+    let countDeposit = 0;
+    let countPaid = 0;
+
+    activeOrdersInPeriod.forEach(o => {
+        const fin = getOrderFinancialBreakdown(o);
+        const pay = o.payment || 'Pendiente';
+
+        totalOrdersBilled += fin.finalPrice;
+        totalCostAllOrders += fin.productionCost;
+
+        if (pay === 'Pagado Completo') {
+            totalCollectedFromPaidFull += fin.collectedAmount;
+            totalCostOfCollectedOrders += fin.productionCost;
+            countPaid++;
+        } else if (pay === 'Seña Pagada') {
+            totalCollectedFromDeposits += fin.collectedAmount;
+            totalPendingFromDeposits += fin.pendingAmount;
+            totalCostOfCollectedOrders += fin.productionCost;
+            countDeposit++;
+            countUnpaid++;
+        } else {
+            totalPendingFromUnpaid += fin.pendingAmount;
+            countUnpaid++;
+        }
+    });
+
+    let totalExtraIncome = 0;
+    let totalExtraExpenses = 0;
+    movementsInPeriod.forEach(m => {
+        const amt = Math.max(0, Number(m.amount) || 0);
+        if (m.type === 'income') totalExtraIncome += amt;
+        else totalExtraExpenses += amt;
+    });
+
+    const totalCollected = totalCollectedFromPaidFull + totalCollectedFromDeposits + totalExtraIncome;
+    const totalPending = totalPendingFromUnpaid + totalPendingFromDeposits;
+    const totalCostsAndExpensesForCollected = totalCostOfCollectedOrders + totalExtraExpenses;
+    const totalCostsAndExpensesAll = totalCostAllOrders + totalExtraExpenses;
+
+    // Ganancia Real (sobre lo efectivamente cobrado en caja, descontando costo de fabricación de esos pedidos y gastos extras)
+    const realProfitInHand = totalCollected - totalCostsAndExpensesForCollected;
+    // Ganancia Total Proyectada (cuando se cobre el 100% de lo pendiente)
+    const projectedTotalProfit = (totalOrdersBilled + totalExtraIncome) - totalCostsAndExpensesAll;
+
+    const fmtMoney = (n) => `$ ${Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    // Update KPI Cards
+    const elCollected = document.getElementById('cash-kpi-collected');
+    if (elCollected) elCollected.textContent = fmtMoney(totalCollected);
+    const elCollectedSub = document.getElementById('cash-kpi-collected-sub');
+    if (elCollectedSub) {
+        const parts = [`Completos: ${fmtMoney(totalCollectedFromPaidFull)}`];
+        if (totalCollectedFromDeposits > 0) parts.push(`Señas: ${fmtMoney(totalCollectedFromDeposits)}`);
+        if (totalExtraIncome > 0) parts.push(`Extra: ${fmtMoney(totalExtraIncome)}`);
+        elCollectedSub.textContent = parts.join(' • ');
+    }
+
+    const elPending = document.getElementById('cash-kpi-pending');
+    if (elPending) elPending.textContent = fmtMoney(totalPending);
+    const elPendingSub = document.getElementById('cash-kpi-pending-sub');
+    if (elPendingSub) {
+        elPendingSub.textContent = `${countUnpaid} pedido(s) por saldar (Sin pago: ${fmtMoney(totalPendingFromUnpaid)} • Resto señas: ${fmtMoney(totalPendingFromDeposits)})`;
+    }
+
+    const elCosts = document.getElementById('cash-kpi-costs');
+    if (elCosts) elCosts.textContent = fmtMoney(totalCostsAndExpensesForCollected);
+    const elCostsSub = document.getElementById('cash-kpi-costs-sub');
+    if (elCostsSub) {
+        elCostsSub.textContent = `Prod. cobrados: ${fmtMoney(totalCostOfCollectedOrders)} • Gastos extra: ${fmtMoney(totalExtraExpenses)} (Prod. total: ${fmtMoney(totalCostAllOrders)})`;
+    }
+
+    const elRealProfit = document.getElementById('cash-kpi-real-profit');
+    if (elRealProfit) {
+        elRealProfit.textContent = fmtMoney(realProfitInHand);
+        elRealProfit.style.color = realProfitInHand >= 0 ? 'var(--success)' : '#f87171';
+    }
+    const elRealProfitSub = document.getElementById('cash-kpi-real-profit-sub');
+    if (elRealProfitSub) {
+        const marginPct = totalCollected > 0 ? ((realProfitInHand / totalCollected) * 100).toFixed(1) : '0.0';
+        elRealProfitSub.innerHTML = `Margen s/cobrado: <strong>${marginPct}%</strong> &nbsp;•&nbsp; Al cobrar pendientes: <strong style="color:#34d399;">${fmtMoney(projectedTotalProfit)}</strong>`;
+    }
+
+    // Update filter tab counters
+    const setCnt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setCnt('cash-count-all', countAll);
+    setCnt('cash-count-unpaid', countUnpaid);
+    setCnt('cash-count-deposit', countDeposit);
+    setCnt('cash-count-paid', countPaid);
+
+    // Render Visual Breakdown Bar
+    const barContainer = document.getElementById('cash-visual-breakdown-bar');
+    if (barContainer) {
+        const grandTotalExpected = Math.max(1, totalOrdersBilled + totalExtraIncome);
+        const pctCollected = Math.min(100, Math.max(0, (totalCollected / grandTotalExpected) * 100));
+        const pctPending = Math.max(0, 100 - pctCollected);
+
+        barContainer.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;">
+                <div style="font-size: 12.5px; color: var(--text-primary); font-weight: 600;">
+                    📊 Total Facturado en Pedidos Activos: <strong style="color: white;">${fmtMoney(totalOrdersBilled)}</strong>
+                    <span style="color: var(--text-secondary); font-weight: 400; font-size: 11.5px; margin-left: 8px;">
+                        (${pctCollected.toFixed(0)}% ya ingresado a caja • ${pctPending.toFixed(0)}% pendiente de cobro)
+                    </span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-secondary); background: rgba(10,12,16,0.7); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color);">
+                    Fórmula Ganancia Real: <strong style="color:#38bdf8;">${fmtMoney(totalCollected)}</strong> (Ingresado) − <strong style="color:#f87171;">${fmtMoney(totalCostOfCollectedOrders)}</strong> (Costo Prod.) − <strong style="color:#f87171;">${fmtMoney(totalExtraExpenses)}</strong> (Gastos) = <strong style="color:var(--success);">${fmtMoney(realProfitInHand)}</strong>
+                </div>
+            </div>
+            <div style="width: 100%; height: 10px; background: rgba(255,255,255,0.06); border-radius: 999px; overflow: hidden; display: flex;">
+                <div style="width: ${pctCollected}%; background: linear-gradient(90deg, #0ea5e9, #10b981); height: 100%; transition: width 0.3s;" title="Ingresado: ${fmtMoney(totalCollected)}"></div>
+                <div style="width: ${pctPending}%; background: rgba(245, 158, 11, 0.45); height: 100%; transition: width 0.3s;" title="Pendiente: ${fmtMoney(totalPending)}"></div>
+            </div>
+        `;
+    }
+
+    // 4. Filter and render orders table for Caja
+    const filteredForTable = activeOrdersInPeriod.filter(o => {
+        const pay = o.payment || 'Pendiente';
+        if (currentCashOrdersFilter === 'unpaid' && pay === 'Pagado Completo') return false;
+        if (currentCashOrdersFilter === 'deposit' && pay !== 'Seña Pagada') return false;
+        if (currentCashOrdersFilter === 'paid' && pay !== 'Pagado Completo') return false;
+
+        if (searchQuery) {
+            const idText = normalizeSearchStr(`#${(o.id || '').slice(-4)}`);
+            const clientText = normalizeSearchStr(o.clientName || '');
+            const prodsText = normalizeSearchStr(Array.isArray(o.products) ? o.products.join(' ') : (o.products || ''));
+            if (!idText.includes(searchQuery) && !clientText.includes(searchQuery) && !prodsText.includes(searchQuery)) {
+                return false;
+            }
+        }
+        return true;
+    });
+
+    const sortedCashOrders = sortOrdersList(filteredForTable);
+    ordersTbody.innerHTML = '';
+
+    if (sortedCashOrders.length === 0) {
+        ordersTbody.innerHTML = `
+            <tr>
+                <td colspan="10" style="text-align:center;color:var(--text-secondary);padding:34px;">
+                    No hay pedidos que coincidan con el filtro de caja seleccionado.
+                </td>
+            </tr>
+        `;
+    } else {
+        sortedCashOrders.forEach(order => {
+            const fin = getOrderFinancialBreakdown(order);
+            const rawOrderDate = order.orderDate || (order.id && !isNaN(parseInt(order.id.replace('order_', ''))) ? new Date(parseInt(order.id.replace('order_', ''))).toISOString().split('T')[0] : order.date);
+            const formattedOrderDate = formatDateDisplay(rawOrderDate);
+            const productsListText = Array.isArray(order.products) ? order.products.join(', ') : (order.products || '');
+            const paymentSelectHtml = buildOrderPaymentSelectHtml(order.id, order.payment);
+
+            const profitToDisplay = fin.collectedAmount > 0 ? fin.realProfitCollected : fin.projectedProfit;
+            const profitSubLabel = fin.collectedAmount > 0 && fin.pendingAmount > 0
+                ? `<span style="display:block; font-size:10px; color:var(--text-secondary);">Final: ${fmtMoney(fin.projectedProfit)}</span>`
+                : (fin.collectedAmount === 0 ? `<span style="display:block; font-size:10px; color:var(--text-secondary);">Al cobrar</span>` : '');
+
+            const quickCollectBtn = fin.pendingAmount > 0
+                ? `<button type="button" class="btn btn-secondary btn-small" onclick="markOrderAsPaidFromCash('${order.id}')" style="width:auto; padding:4px 8px; font-size:11px; color:#34d399; border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.1);" title="Dar por cobrado el 100% del pedido">✅ Cobrar</button>`
+                : '';
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="white-space:nowrap;"><strong>#${order.id.slice(-4)}</strong></td>
+                <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">${formattedOrderDate}</td>
+                <td style="max-width:220px;">
+                    <strong style="color:var(--text-primary); font-size:13px; display:block;">${order.clientName}</strong>
+                    <span style="font-size:11.5px; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block;" title="${productsListText}">${productsListText}</span>
+                </td>
+                <td style="text-align:center; white-space:nowrap;">${paymentSelectHtml}</td>
+                <td style="text-align:right; white-space:nowrap; font-weight:600;">${fmtMoney(fin.finalPrice)}</td>
+                <td style="text-align:right; white-space:nowrap;">
+                    <strong style="color:${fin.collectedAmount > 0 ? '#38bdf8' : 'var(--text-secondary)'}; font-size:13.5px;">${fmtMoney(fin.collectedAmount)}</strong>
+                </td>
+                <td style="text-align:right; white-space:nowrap;">
+                    <strong style="color:${fin.pendingAmount > 0 ? '#fbbf24' : 'var(--text-secondary)'}; font-size:13.5px;">${fmtMoney(fin.pendingAmount)}</strong>
+                </td>
+                <td style="text-align:right; white-space:nowrap;">
+                    <span style="color:#f87171; font-size:12.5px; cursor:pointer;" onclick="openOrderCashAdjustModal('${order.id}')" title="Costo de fabricación calculado desde el Catálogo Interno (clic para ajustar)">
+                        ${fmtMoney(fin.productionCost)} ${fin.isCustomCost ? '⚙️' : ''}
+                    </span>
+                </td>
+                <td style="text-align:right; white-space:nowrap;">
+                    <strong style="color:${profitToDisplay >= 0 ? 'var(--success)' : '#f87171'}; font-size:13.5px;">${fmtMoney(profitToDisplay)}</strong>
+                    ${profitSubLabel}
+                </td>
+                <td style="text-align:center; white-space:nowrap;">
+                    <div style="display:inline-flex; gap:5px; align-items:center;">
+                        ${quickCollectBtn}
+                        <button type="button" class="btn btn-secondary btn-small" onclick="openOrderCashAdjustModal('${order.id}')" style="width:auto; padding:4px 7px; font-size:11px; color:#38bdf8; border-color:rgba(56,189,248,0.3);" title="Editar monto de seña o costo de producción">
+                            💵 Seña/Costo
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-small" onclick="openViewOrderModal('${order.id}')" style="width:auto; padding:4px 7px; font-size:11px;" title="Ver ficha completa">
+                            👁️
+                        </button>
+                    </div>
+                </td>
+            `;
+            ordersTbody.appendChild(tr);
+        });
+    }
+
+    // 5. Render manual movements table
+    if (movTbody) {
+        movTbody.innerHTML = '';
+        if (movementsInPeriod.length === 0) {
+            movTbody.innerHTML = `
+                <tr>
+                    <td colspan="6" style="text-align:center;color:var(--text-secondary);padding:22px;">
+                        No hay gastos extras o movimientos manuales registrados en este período.
+                    </td>
+                </tr>
+            `;
+        } else {
+            movementsInPeriod.forEach(mov => {
+                const isExp = mov.type !== 'income';
+                const badgeStyle = isExp
+                    ? 'background:rgba(239,68,68,0.14); color:#f87171; border:1px solid rgba(239,68,68,0.3);'
+                    : 'background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.3);';
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">📅 ${formatDateDisplay(mov.date)}</td>
+                    <td><span style="padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; ${badgeStyle}">${isExp ? '🔻 Gasto / Egreso' : '🔺 Ingreso Extra'}</span></td>
+                    <td style="font-size:12.5px; color:var(--text-secondary);">${mov.category || 'General'}</td>
+                    <td><strong style="font-size:13px; color:var(--text-primary);">${mov.description || ''}</strong></td>
+                    <td style="text-align:right; white-space:nowrap;">
+                        <strong style="font-size:13.5px; color:${isExp ? '#f87171' : 'var(--success)'};">${isExp ? '-' : '+'} ${fmtMoney(mov.amount)}</strong>
+                    </td>
+                    <td style="text-align:center;">
+                        <button type="button" class="btn btn-secondary btn-small" onclick="deleteCashMovement('${mov.id}')" style="width:auto; padding:4px 8px; font-size:11px; color:var(--danger); border-color:rgba(239,68,68,0.25);" title="Eliminar movimiento">
+                            🗑️
+                        </button>
+                    </td>
+                `;
+                movTbody.appendChild(tr);
+            });
+        }
+    }
+};
+
+window.markOrderAsPaidFromCash = function (orderId) {
+    const order = (appState.orders || []).find(o => o.id === orderId);
+    if (!order) return;
+    const finalP = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
+    order.payment = 'Pagado Completo';
+    order.depositAmount = finalP;
+    syncOrderFinancialMeta(order);
+
+    saveStateToStorage();
+    renderOrdersTable();
+    renderCashModule();
+    updateDashboardData();
+    if (typeof pushOrderToCloud === 'function') pushOrderToCloud(order);
+    showToast(`✅ Pedido de ${order.clientName} marcado como Pagado Completo.`);
+};
+
+window.openOrderCashAdjustModal = function (orderId) {
+    const order = (appState.orders || []).find(o => o.id === orderId);
+    if (!order) return;
+
+    const modal = document.getElementById('modal-order-cash-adjust');
+    if (!modal) return;
+
+    const fin = getOrderFinancialBreakdown(order);
+    const productsListText = Array.isArray(order.products) ? order.products.join(', ') : (order.products || '');
+
+    document.getElementById('cash-adjust-order-id').value = order.id;
+    document.getElementById('cash-adjust-client-label').textContent = `#${order.id.slice(-4)} — ${order.clientName}`;
+    document.getElementById('cash-adjust-products-label').textContent = productsListText;
+    document.getElementById('cash-adjust-total-label').textContent = `$ ${fin.finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const statusSelect = document.getElementById('cash-adjust-payment-status');
+    if (statusSelect) statusSelect.value = order.payment || 'Pendiente';
+
+    const depositInput = document.getElementById('cash-adjust-deposit-input');
+    if (depositInput) {
+        const defaultDeposit = order.payment === 'Pagado Completo'
+            ? fin.finalPrice
+            : (order.payment === 'Seña Pagada' ? fin.collectedAmount : Number((fin.finalPrice * 0.5).toFixed(2)));
+        depositInput.value = defaultDeposit.toFixed(2);
+    }
+
+    const costInput = document.getElementById('cash-adjust-cost-input');
+    if (costInput) {
+        costInput.value = fin.productionCost.toFixed(2);
+    }
+
+    onCashAdjustPaymentStatusChange();
+    modal.classList.add('active');
+};
+
+window.closeOrderCashAdjustModal = function () {
+    const modal = document.getElementById('modal-order-cash-adjust');
+    if (modal) modal.classList.remove('active');
+};
+
+window.onCashAdjustPaymentStatusChange = function () {
+    const orderId = document.getElementById('cash-adjust-order-id')?.value;
+    const order = (appState.orders || []).find(o => o.id === orderId);
+    const finalP = order ? Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0)) : 0;
+    const status = document.getElementById('cash-adjust-payment-status')?.value || 'Pendiente';
+    const depositInput = document.getElementById('cash-adjust-deposit-input');
+
+    if (depositInput) {
+        if (status === 'Pagado Completo') {
+            depositInput.value = finalP.toFixed(2);
+            depositInput.disabled = true;
+        } else if (status === 'Pendiente') {
+            depositInput.value = '0.00';
+            depositInput.disabled = true;
+        } else {
+            depositInput.disabled = false;
+            const cur = parseFloat(depositInput.value) || 0;
+            if (cur <= 0 || cur >= finalP) {
+                depositInput.value = (finalP * 0.5).toFixed(2);
+            }
+        }
+    }
+    updateCashAdjustPreview();
+};
+
+window.setCashAdjustDepositPercent = function (pct) {
+    const orderId = document.getElementById('cash-adjust-order-id')?.value;
+    const order = (appState.orders || []).find(o => o.id === orderId);
+    if (!order) return;
+    const finalP = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
+    const statusSelect = document.getElementById('cash-adjust-payment-status');
+    const depositInput = document.getElementById('cash-adjust-deposit-input');
+
+    if (pct >= 100) {
+        if (statusSelect) statusSelect.value = 'Pagado Completo';
+        if (depositInput) {
+            depositInput.value = finalP.toFixed(2);
+            depositInput.disabled = true;
+        }
+    } else {
+        if (statusSelect) statusSelect.value = 'Seña Pagada';
+        if (depositInput) {
+            depositInput.disabled = false;
+            depositInput.value = ((finalP * pct) / 100).toFixed(2);
+        }
+    }
+    updateCashAdjustPreview();
+};
+
+window.resetCashAdjustCostToAuto = function () {
+    const orderId = document.getElementById('cash-adjust-order-id')?.value;
+    const order = (appState.orders || []).find(o => o.id === orderId);
+    if (!order) return;
+    const autoCost = calculateOrderAutoProductionCost(order);
+    const costInput = document.getElementById('cash-adjust-cost-input');
+    if (costInput) costInput.value = autoCost.toFixed(2);
+    updateCashAdjustPreview();
+};
+
+window.updateCashAdjustPreview = function () {
+    const orderId = document.getElementById('cash-adjust-order-id')?.value;
+    const order = (appState.orders || []).find(o => o.id === orderId);
+    if (!order) return;
+    const finalP = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
+    const depositVal = Math.min(finalP, Math.max(0, parseFloat(document.getElementById('cash-adjust-deposit-input')?.value || 0) || 0));
+    const costVal = Math.max(0, parseFloat(document.getElementById('cash-adjust-cost-input')?.value || 0) || 0);
+    const pendingVal = Math.max(0, finalP - depositVal);
+    const profitTotal = finalP - costVal;
+
+    const pendingEl = document.getElementById('cash-adjust-pending-preview');
+    if (pendingEl) {
+        pendingEl.textContent = `⏳ Saldo pendiente de cobro: $ ${pendingVal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    const profitEl = document.getElementById('cash-adjust-profit-preview');
+    if (profitEl) {
+        profitEl.textContent = `📈 Ganancia neta del pedido: $ ${profitTotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+};
+
+window.saveOrderCashAdjust = function () {
+    const orderId = document.getElementById('cash-adjust-order-id')?.value;
+    const order = (appState.orders || []).find(o => o.id === orderId);
+    if (!order) return;
+
+    const finalP = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
+    const status = document.getElementById('cash-adjust-payment-status')?.value || 'Pendiente';
+    const rawDeposit = Math.min(finalP, Math.max(0, parseFloat(document.getElementById('cash-adjust-deposit-input')?.value || 0) || 0));
+    const rawCost = Math.max(0, parseFloat(document.getElementById('cash-adjust-cost-input')?.value || 0) || 0);
+    const autoCost = calculateOrderAutoProductionCost(order);
+
+    order.payment = status;
+    if (status === 'Pagado Completo') {
+        order.depositAmount = finalP;
+    } else if (status === 'Pendiente') {
+        order.depositAmount = 0;
+    } else {
+        order.depositAmount = Number(rawDeposit.toFixed(2));
+    }
+
+    if (Math.abs(rawCost - autoCost) >= 0.05) {
+        order.customProductionCost = Number(rawCost.toFixed(2));
+    } else {
+        delete order.customProductionCost;
+    }
+
+    syncOrderFinancialMeta(order);
+    saveStateToStorage();
+    renderOrdersTable();
+    renderCashModule();
+    updateDashboardData();
+    if (typeof pushOrderToCloud === 'function') pushOrderToCloud(order);
+    closeOrderCashAdjustModal();
+    showToast('💰 Datos de caja del pedido actualizados.');
+};
+
+window.openCashMovementModal = function () {
+    const modal = document.getElementById('modal-cash-movement');
+    if (!modal) return;
+    document.getElementById('cash-mov-type').value = 'expense';
+    document.getElementById('cash-mov-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('cash-mov-category').value = 'Insumos / Filamentos';
+    document.getElementById('cash-mov-desc').value = '';
+    document.getElementById('cash-mov-amount').value = '';
+    modal.classList.add('active');
+};
+
+window.closeCashMovementModal = function () {
+    const modal = document.getElementById('modal-cash-movement');
+    if (modal) modal.classList.remove('active');
+};
+
+window.saveCashMovement = function () {
+    const type = document.getElementById('cash-mov-type')?.value || 'expense';
+    const date = document.getElementById('cash-mov-date')?.value || new Date().toISOString().split('T')[0];
+    const category = document.getElementById('cash-mov-category')?.value || 'Otros';
+    const description = (document.getElementById('cash-mov-desc')?.value || '').trim();
+    const amount = parseFloat(document.getElementById('cash-mov-amount')?.value || 0) || 0;
+
+    if (!description) {
+        alert('Por favor, ingresa una descripción o concepto para el movimiento.');
+        return;
+    }
+    if (amount <= 0) {
+        alert('Por favor, ingresa un monto mayor a 0.');
+        return;
+    }
+
+    if (!Array.isArray(appState.cashMovements)) appState.cashMovements = [];
+    appState.cashMovements.unshift({
+        id: `cmov_${Date.now()}`,
+        type,
+        date,
+        category,
+        description,
+        amount: Number(amount.toFixed(2))
+    });
+
+    saveStateToStorage();
+    renderCashModule();
+    updateDashboardData();
+    closeCashMovementModal();
+    showToast(type === 'expense' ? '🔻 Gasto registrado en Caja.' : '🔺 Ingreso extra registrado en Caja.');
+};
+
+window.deleteCashMovement = function (movId) {
+    if (!confirm('¿Deseas eliminar este movimiento de caja?')) return;
+    appState.cashMovements = (appState.cashMovements || []).filter(m => m.id !== movId);
+    saveStateToStorage();
+    renderCashModule();
+    updateDashboardData();
+    showToast('Movimiento eliminado de Caja.');
 };
 
 // --- SOLICITUDES DE DISEÑO Y COSTO LOGIC ---

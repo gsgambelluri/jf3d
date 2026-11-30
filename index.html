@@ -138,6 +138,14 @@
                     </svg>
                     <span>Pedidos</span>
                 </button>
+                <button type="button" class="nav-item" id="btn-nav-cash" onclick="switchModule('cash')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M12 6v12m-3-2.818l.251.11a3.371 3.371 0 003.498 0l.251-.11a3.371 3.371 0 000-6.364l-.251-.11a3.371 3.371 0 00-3.498 0l-.251.11A3.37 3.37 0 009 13.182zM21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Caja y Ganancias</span>
+                </button>
                 <button type="button" class="nav-item" id="btn-nav-design-requests"
                     onclick="switchModule('design-requests')">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
@@ -489,6 +497,255 @@
                             style="display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px;">
                             <!-- Cards rendered dynamically -->
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MODULE 2B: CAJA Y RENTABILIDAD REAL -->
+            <section class="module-view" id="view-cash">
+                <div class="module-header" style="flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h2>💰 Módulo de Caja y Ganancia Real</h2>
+                        <p style="color:var(--text-secondary); font-size:13px; margin-top:2px;">
+                            Control de ingresos cobrados, saldos pendientes de pago, costos de producción y ganancia neta real
+                        </p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <select id="cash-period-filter" onchange="onCashPeriodFilterChange()"
+                            style="padding: 8px 12px; font-size: 12.5px; width: auto; border-radius: 8px; background: rgba(10, 12, 16, 0.9); border: 1px solid var(--border-color); color: var(--text-primary); font-weight: 600;">
+                            <option value="all">📅 Período: Todo el Historial</option>
+                            <option value="month">📆 Este Mes</option>
+                            <option value="week">🗓️ Últimos 7 Días</option>
+                            <option value="today">☀️ Hoy</option>
+                            <option value="custom">🔍 Rango de Fechas...</option>
+                        </select>
+                        <div id="cash-custom-dates-box"
+                            style="display: none; align-items: center; gap: 6px; background: rgba(10,12,16,0.8); padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-color);">
+                            <input type="date" id="cash-date-from" onchange="renderCashModule()"
+                                style="padding: 4px 8px; font-size: 12px; width: auto;">
+                            <span style="color: var(--text-secondary); font-size: 12px;">a</span>
+                            <input type="date" id="cash-date-to" onchange="renderCashModule()"
+                                style="padding: 4px 8px; font-size: 12px; width: auto;">
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="openCashMovementModal()"
+                            style="width: auto;">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
+                                stroke="currentColor" style="width:16px;height:16px;">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            Registrar Gasto / Movimiento
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Tarjetas KPI Principales de Caja -->
+                <div class="kpi-grid"
+                    style="grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-bottom: 16px;">
+                    <!-- 1. Ingresado de lo Pagado -->
+                    <div class="kpi-card"
+                        style="border: 1px solid rgba(56, 189, 248, 0.35); background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(56, 189, 248, 0.08));">
+                        <div class="kpi-icon accent-blue">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
+                            </svg>
+                        </div>
+                        <div class="kpi-details" style="flex: 1;">
+                            <span class="kpi-title">💵 Ingresado (Lo Pagado)</span>
+                            <h3 class="kpi-value" id="cash-kpi-collected" style="color: #38bdf8; font-size: 23px;">$ 0,00</h3>
+                            <span id="cash-kpi-collected-sub"
+                                style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 4px;">
+                                Pagos completos + señas cobradas
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 2. Pendiente de Pago -->
+                    <div class="kpi-card"
+                        style="border: 1px solid rgba(245, 158, 11, 0.35); background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(245, 158, 11, 0.08));">
+                        <div class="kpi-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <div class="kpi-details" style="flex: 1;">
+                            <span class="kpi-title">⏳ Pendiente de Cobro</span>
+                            <h3 class="kpi-value" id="cash-kpi-pending" style="color: #fbbf24; font-size: 23px;">$ 0,00</h3>
+                            <span id="cash-kpi-pending-sub"
+                                style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 4px;">
+                                Pedidos sin pagar + saldos de señas
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 3. Costos de Producción + Gastos -->
+                    <div class="kpi-card"
+                        style="border: 1px solid rgba(248, 113, 113, 0.3); background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(239, 68, 68, 0.06));">
+                        <div class="kpi-icon" style="background: rgba(239, 68, 68, 0.15); color: #f87171;">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                            </svg>
+                        </div>
+                        <div class="kpi-details" style="flex: 1;">
+                            <span class="kpi-title">🧱 Costos Prod. y Gastos</span>
+                            <h3 class="kpi-value" id="cash-kpi-costs" style="color: #f87171; font-size: 23px;">$ 0,00</h3>
+                            <span id="cash-kpi-costs-sub"
+                                style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 4px;">
+                                Filamento, luz, desgaste y gastos extra
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 4. Ganancia Real Neta -->
+                    <div class="kpi-card"
+                        style="border: 1.5px solid rgba(16, 185, 129, 0.5); background: linear-gradient(145deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.92)); box-shadow: 0 0 18px rgba(16, 185, 129, 0.12);">
+                        <div class="kpi-icon accent-emerald">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+                            </svg>
+                        </div>
+                        <div class="kpi-details" style="flex: 1;">
+                            <span class="kpi-title" style="color: #34d399; font-weight: 700;">📈 Ganancia Real (En Caja)</span>
+                            <h3 class="kpi-value" id="cash-kpi-real-profit" style="color: var(--success); font-size: 24px;">$ 0,00</h3>
+                            <span id="cash-kpi-real-profit-sub"
+                                style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 4px;">
+                                Proyectada al cobrar todo: $ 0,00
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra Resumen Financiero Visual (Distribución de lo Facturado y Fórmula de Ganancia Real) -->
+                <div class="section-card" style="margin-bottom: 18px; padding: 14px 18px;">
+                    <div id="cash-visual-breakdown-bar">
+                        <!-- Generado dinámicamente por renderCashModule() -->
+                    </div>
+                </div>
+
+                <!-- Desglose de Caja por Pedido -->
+                <div class="section-card" style="margin-bottom: 18px;">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+                        <div>
+                            <h3 style="margin: 0; font-size: 16px;">📋 Estado de Caja y Ganancia por Pedido</h3>
+                            <span style="font-size: 11.5px; color: var(--text-secondary);">
+                                Visualiza cuánto ingresó, cuánto falta cobrar, el costo técnico de fabricación y la ganancia real de cada pedido
+                            </span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <div class="auth-tabs"
+                                style="margin-bottom: 0; background: rgba(10, 12, 16, 0.65); padding: 3px; border-radius: 8px; border: 1px solid var(--border-color); display: flex; flex-wrap: wrap; gap: 4px;">
+                                <button type="button" class="auth-tab-btn active" id="cash-filter-all"
+                                    onclick="setCashOrdersFilter('all')"
+                                    style="padding: 5px 10px; font-size: 11.5px; width: auto;">
+                                    Todos (<span id="cash-count-all">0</span>)
+                                </button>
+                                <button type="button" class="auth-tab-btn" id="cash-filter-unpaid"
+                                    onclick="setCashOrdersFilter('unpaid')"
+                                    style="padding: 5px 10px; font-size: 11.5px; width: auto;">
+                                    ⏳ Con Saldo Pendiente (<span id="cash-count-unpaid">0</span>)
+                                </button>
+                                <button type="button" class="auth-tab-btn" id="cash-filter-deposit"
+                                    onclick="setCashOrdersFilter('deposit')"
+                                    style="padding: 5px 10px; font-size: 11.5px; width: auto;">
+                                    💵 Señados (<span id="cash-count-deposit">0</span>)
+                                </button>
+                                <button type="button" class="auth-tab-btn" id="cash-filter-paid"
+                                    onclick="setCashOrdersFilter('paid')"
+                                    style="padding: 5px 10px; font-size: 11.5px; width: auto;">
+                                    ✅ Cobrados (<span id="cash-count-paid">0</span>)
+                                </button>
+                            </div>
+                            <div style="position: relative; min-width: 200px;">
+                                <input type="search" id="cash-orders-search" name="jf3d_cash_filter_q"
+                                    autocomplete="one-time-code" autocorrect="off" autocapitalize="off"
+                                    spellcheck="false" data-lpignore="true" data-1p-ignore="true"
+                                    data-form-type="other" value="" readonly
+                                    onmousedown="this.setAttribute('readonly','readonly')"
+                                    onclick="const el=this; setTimeout(()=>el.removeAttribute('readonly'), 30)"
+                                    onkeydown="this.removeAttribute('readonly')"
+                                    onblur="this.setAttribute('readonly','readonly')"
+                                    placeholder="🔍 Filtrar cliente o producto..." oninput="renderCashModule()"
+                                    style="padding: 6px 10px; font-size: 12px; width: 100%; border-radius: 6px; background: rgba(10, 12, 16, 0.85); border: 1px solid var(--border-color); color: var(--text-primary); box-sizing: border-box;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mobile-table-hint">
+                        <span>↔️ Desliza la tabla para ver costos, cobros, saldos y acciones rápidas</span>
+                    </div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 70px;">#ID</th>
+                                    <th style="width: 95px;">Fecha</th>
+                                    <th>Cliente y Productos</th>
+                                    <th style="text-align: center;">Estado Pago</th>
+                                    <th style="text-align: right;">Valor Pedido</th>
+                                    <th style="text-align: right;">💵 Ingresado</th>
+                                    <th style="text-align: right;">⏳ Pendiente</th>
+                                    <th style="text-align: right;">🧱 Costo Prod.</th>
+                                    <th style="text-align: right;">📈 Ganancia Real</th>
+                                    <th style="text-align: center; width: 145px;">Acciones de Caja</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cash-orders-table-body">
+                                <tr>
+                                    <td colspan="10"
+                                        style="text-align:center;color:var(--text-secondary);padding:30px;">
+                                        Cargando movimientos de pedidos...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Gastos Extras y Otros Movimientos Manuales de Caja -->
+                <div class="section-card">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                        <div>
+                            <h3 style="margin: 0; font-size: 15.5px;">🧾 Gastos Extras del Taller y Otros Movimientos</h3>
+                            <span style="font-size: 11.5px; color: var(--text-secondary);">
+                                Registra compras de insumos, mantenimiento, envíos u otros ingresos fuera de pedidos que impactan en tu ganancia real
+                            </span>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-small" onclick="openCashMovementModal()"
+                            style="width: auto; padding: 6px 12px; font-size: 12px;">
+                            + Agregar Gasto / Ingreso Extra
+                        </button>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 105px;">Fecha</th>
+                                    <th style="width: 135px;">Tipo</th>
+                                    <th style="width: 160px;">Categoría</th>
+                                    <th>Concepto / Descripción</th>
+                                    <th style="text-align: right; width: 140px;">Monto</th>
+                                    <th style="text-align: center; width: 90px;">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cash-movements-table-body">
+                                <tr>
+                                    <td colspan="6"
+                                        style="text-align:center;color:var(--text-secondary);padding:24px;">
+                                        No hay gastos o movimientos extras registrados en este período.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </section>
@@ -1153,6 +1410,14 @@
                 </svg>
                 <span>Pedidos</span>
             </button>
+            <button type="button" class="mobile-nav-item" id="btn-mob-nav-cash" onclick="switchModule('cash')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M12 6v12m-3-2.818l.251.11a3.371 3.371 0 003.498 0l.251-.11a3.371 3.371 0 000-6.364l-.251-.11a3.371 3.371 0 00-3.498 0l-.251.11A3.37 3.37 0 009 13.182zM21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Caja</span>
+            </button>
             <button type="button" class="mobile-nav-item" id="btn-mob-nav-design-requests"
                 onclick="switchModule('design-requests')">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
@@ -1217,7 +1482,7 @@
                     </div>
                     <div class="form-group">
                         <label for="order-payment">Estado del Pago</label>
-                        <select id="order-payment">
+                        <select id="order-payment" onchange="onOrderPaymentTypeChange()">
                             <option value="Pendiente">Pendiente</option>
                             <option value="Seña Pagada">Seña Pagada</option>
                             <option value="Pagado Completo">Pagado Completo</option>
@@ -1309,8 +1574,41 @@
                             <label style="font-size: 11px; color: var(--success); font-weight: 700;">Valor a Cobrar ($
                                 ARS) *</label>
                             <input type="number" id="order-final-price" value="0.00" min="0" step="0.01"
-                                oninput="this.dataset.userModified='true'"
+                                oninput="this.dataset.userModified='true'; onOrderFinalPriceInput()"
                                 style="font-weight: 700; font-size: 15px; padding: 8px; background: rgba(16, 185, 129, 0.12); border: 1.5px solid var(--success); color: var(--success); box-shadow: 0 0 10px rgba(16, 185, 129, 0.15); text-align: right;">
+                        </div>
+                    </div>
+
+                    <!-- Desglose de Seña Pagada (se muestra cuando Estado del Pago = "Seña Pagada") -->
+                    <div id="order-deposit-box"
+                        style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(56, 189, 248, 0.35);">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                            <div style="flex: 1; min-width: 180px;">
+                                <label for="order-deposit-amount"
+                                    style="font-size: 11.5px; color: #38bdf8; font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                                    💵 Monto de la Seña Cobrada ($ ARS)
+                                </label>
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <input type="number" id="order-deposit-amount" value="0.00" min="0" step="0.01"
+                                        oninput="this.dataset.userModified='true'; updateOrderDepositBalancePreview()"
+                                        style="font-weight: 700; font-size: 14px; padding: 7px 10px; background: rgba(56, 189, 248, 0.12); border: 1.5px solid #38bdf8; color: #38bdf8; text-align: right; flex: 1;">
+                                    <button type="button" class="btn btn-secondary btn-small"
+                                        onclick="setOrderDepositPercentage(50)"
+                                        style="width: auto; padding: 6px 9px; font-size: 11px;"
+                                        title="Calcular 50% de seña">50%</button>
+                                    <button type="button" class="btn btn-secondary btn-small"
+                                        onclick="setOrderDepositPercentage(30)"
+                                        style="width: auto; padding: 6px 9px; font-size: 11px;"
+                                        title="Calcular 30% de seña">30%</button>
+                                </div>
+                            </div>
+                            <div
+                                style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 8px 12px; text-align: right; min-width: 155px;">
+                                <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">⏳ Saldo Restante a Cobrar</span>
+                                <strong id="order-deposit-remaining-preview"
+                                    style="font-size: 15px; color: #fbbf24;">$ 0,00</strong>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1320,6 +1618,142 @@
                     style="width: auto; padding: 8px 16px;">Cancelar</button>
                 <button class="btn btn-primary" onclick="saveNewOrder()" id="btn-save-order"
                     style="width: auto; padding: 8px 16px;">Registrar Pedido</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1B. QUICK DEPOSIT & PRODUCTION COST ADJUSTMENT MODAL (CAJA / PEDIDOS) -->
+    <div class="modal" id="modal-order-cash-adjust">
+        <div class="modal-content animate-fade" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 id="modal-order-cash-title">💵 Ajustar Cobro / Seña del Pedido</h3>
+                <button class="modal-close" onclick="closeOrderCashAdjustModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+                <input type="hidden" id="cash-adjust-order-id" value="">
+                <div
+                    style="background: rgba(10,12,16,0.65); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <span id="cash-adjust-client-label"
+                            style="font-weight: 700; color: var(--text-primary); font-size: 13.5px; display: block;">Cliente</span>
+                        <span id="cash-adjust-products-label"
+                            style="font-size: 11.5px; color: var(--text-secondary);">Productos</span>
+                    </div>
+                    <div style="text-align: right;">
+                        <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">Valor Pedido</span>
+                        <strong id="cash-adjust-total-label"
+                            style="font-size: 15px; color: var(--success);">$ 0,00</strong>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin: 0;">
+                    <label for="cash-adjust-payment-status">Estado del Pago</label>
+                    <select id="cash-adjust-payment-status" onchange="onCashAdjustPaymentStatusChange()">
+                        <option value="Pendiente">⏳ Pendiente (Sin cobro aún)</option>
+                        <option value="Seña Pagada">💵 Seña Pagada (Pago parcial)</option>
+                        <option value="Pagado Completo">✅ Pagado Completo (100% cobrado)</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="cash-adjust-deposit-group" style="margin: 0;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                        <label for="cash-adjust-deposit-input" style="margin: 0; color: #38bdf8; font-weight: 700;">💵 Monto Ingresado / Seña ($ ARS)</label>
+                        <div style="display: flex; gap: 4px;">
+                            <button type="button" class="btn btn-secondary btn-small"
+                                onclick="setCashAdjustDepositPercent(30)"
+                                style="width: auto; padding: 2px 7px; font-size: 10.5px;">30%</button>
+                            <button type="button" class="btn btn-secondary btn-small"
+                                onclick="setCashAdjustDepositPercent(50)"
+                                style="width: auto; padding: 2px 7px; font-size: 10.5px;">50%</button>
+                            <button type="button" class="btn btn-secondary btn-small"
+                                onclick="setCashAdjustDepositPercent(100)"
+                                style="width: auto; padding: 2px 7px; font-size: 10.5px;">100%</button>
+                        </div>
+                    </div>
+                    <input type="number" id="cash-adjust-deposit-input" min="0" step="0.01"
+                        oninput="updateCashAdjustPreview()"
+                        style="font-weight: 700; font-size: 15px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); text-align: right;">
+                    <span id="cash-adjust-pending-preview"
+                        style="font-size: 11.5px; color: #fbbf24; display: block; margin-top: 4px; text-align: right;">
+                        Saldo pendiente: $ 0,00
+                    </span>
+                </div>
+
+                <div class="form-group" style="margin: 0; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                        <label for="cash-adjust-cost-input" style="margin: 0; font-size: 12px;">🧱 Costo de Producción del Pedido ($ ARS)</label>
+                        <button type="button" class="btn btn-secondary btn-small"
+                            onclick="resetCashAdjustCostToAuto()"
+                            style="width: auto; padding: 2px 8px; font-size: 10.5px;"
+                            title="Restaurar al costo calculado automáticamente desde el Catálogo Interno">
+                            🔄 Auto Catálogo
+                        </button>
+                    </div>
+                    <input type="number" id="cash-adjust-cost-input" min="0" step="0.01"
+                        oninput="updateCashAdjustPreview()"
+                        style="font-size: 13.5px; text-align: right;">
+                    <span id="cash-adjust-profit-preview"
+                        style="font-size: 11.5px; color: var(--success); display: block; margin-top: 4px; text-align: right;">
+                        Ganancia real del pedido: $ 0,00
+                    </span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeOrderCashAdjustModal()"
+                    style="width: auto; padding: 8px 14px;">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="saveOrderCashAdjust()"
+                    style="width: auto; padding: 8px 16px;">Guardar en Caja</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1C. MANUAL CASH MOVEMENT MODAL (GASTOS / INGRESOS EXTRAS) -->
+    <div class="modal" id="modal-cash-movement">
+        <div class="modal-content animate-fade" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3>🧾 Registrar Movimiento de Caja</h3>
+                <button class="modal-close" onclick="closeCashMovementModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+                <div class="modal-grid-2col" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group" style="margin: 0;">
+                        <label for="cash-mov-type">Tipo de Movimiento</label>
+                        <select id="cash-mov-type">
+                            <option value="expense">🔻 Gasto / Egreso (-)</option>
+                            <option value="income">🔺 Ingreso Extra (+)</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="cash-mov-date">📅 Fecha</label>
+                        <input type="date" id="cash-mov-date" onclick="try{this.showPicker()}catch(e){}"
+                            style="cursor: pointer;">
+                    </div>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                    <label for="cash-mov-category">Categoría</label>
+                    <select id="cash-mov-category">
+                        <option value="Insumos / Filamentos">🧵 Insumos / Bobinas de Filamento</option>
+                        <option value="Mantenimiento / Repuestos">🔧 Mantenimiento / Repuestos Impresora</option>
+                        <option value="Luz / Servicios">⚡ Luz / Servicios del Taller</option>
+                        <option value="Packaging / Envíos">📦 Packaging / Bolsas / Envíos</option>
+                        <option value="Otros">📌 Otros</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                    <label for="cash-mov-desc">Descripción / Concepto *</label>
+                    <input type="text" id="cash-mov-desc" placeholder="Ej. Compra 2 bobinas PLA Negro, pegamento, etc.">
+                </div>
+                <div class="form-group" style="margin: 0;">
+                    <label for="cash-mov-amount">Monto ($ ARS) *</label>
+                    <input type="number" id="cash-mov-amount" min="0" step="0.01" placeholder="0.00"
+                        style="font-weight: 700; font-size: 15px; text-align: right;">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeCashMovementModal()"
+                    style="width: auto; padding: 8px 14px;">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="saveCashMovement()"
+                    style="width: auto; padding: 8px 16px;">Guardar Movimiento</button>
             </div>
         </div>
     </div>
@@ -1918,7 +2352,7 @@
     <!-- --- EXTERNAL MAMMOTH LIBRARIES & CORE SCRIPTS --- -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=4.2"></script>
+    <script src="app.js?v=4.3"></script>
     <script>
         // Smooth reveal controls for catalog creator specifically
         const fileObserver = new MutationObserver(() => {
