@@ -134,11 +134,31 @@ window.lockApp = function () {
     if (loginScreen) loginScreen.classList.remove('hidden');
 };
 
+function clearAutofilledSearchInputs() {
+    const searchIds = ['orders-search-input', 'dreq-search', 'internal-catalog-search', 'order-product-search'];
+    let clearedAny = false;
+    searchIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.value) {
+            el.value = '';
+            clearedAny = true;
+        }
+    });
+    if (clearedAny) {
+        if (typeof renderOrdersTable === 'function') renderOrdersTable();
+        if (typeof renderDesignRequests === 'function') renderDesignRequests();
+        if (typeof renderInternalProductTable === 'function') renderInternalProductTable();
+    }
+}
+
 window.unlockApp = function () {
     const appCont = document.getElementById('app-container');
     const loginScreen = document.getElementById('login-screen');
     if (appCont) appCont.classList.remove('auth-locked');
     if (loginScreen) loginScreen.classList.add('hidden');
+    clearAutofilledSearchInputs();
+    setTimeout(clearAutofilledSearchInputs, 150);
+    setTimeout(clearAutofilledSearchInputs, 600);
 };
 
 window.setUserSession = function (user) {
