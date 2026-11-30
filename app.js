@@ -4531,6 +4531,89 @@ window.saveNewOrder = function () {
 
 let currentOrderStatusFilter = 'all';
 let currentOrdersViewMode = localStorage.getItem('jf3d_orders_view_mode_v2') || 'cards';
+let currentOrdersSort = localStorage.getItem('jf3d_orders_sort') || 'orderDate_desc';
+
+window.onOrdersSortSelectChange = function (sortVal) {
+    currentOrdersSort = sortVal || 'orderDate_desc';
+    try { localStorage.setItem('jf3d_orders_sort', currentOrdersSort); } catch (e) { }
+    renderOrdersTable();
+};
+
+window.toggleOrderTableSort = function (field) {
+    const [curField, curDir] = (currentOrdersSort || 'orderDate_desc').split('_');
+    let nextDir = 'asc';
+    if (curField === field) {
+        nextDir = curDir === 'asc' ? 'desc' : 'asc';
+    } else if (field === 'price' || field === 'qty' || field === 'orderDate') {
+        nextDir = 'desc';
+    }
+    const nextSort = `${field}_${nextDir}`;
+    currentOrdersSort = nextSort;
+    try { localStorage.setItem('jf3d_orders_sort', currentOrdersSort); } catch (e) { }
+    const selectEl = document.getElementById('orders-sort-select');
+    if (selectEl) {
+        if (Array.from(selectEl.options).some(o => o.value === nextSort)) {
+            selectEl.value = nextSort;
+        }
+    }
+    renderOrdersTable();
+};
+
+function getOrderTimestampForSort(order, dateField) {
+    const raw = dateField === 'deliveryDate'
+        ? (order.deliveryDate || order.date || order.orderDate)
+        : (order.orderDate || order.date);
+    if (raw) {
+        const ts = Date.parse(raw);
+        if (!isNaN(ts)) return ts;
+    }
+    const idNum = parseInt(String(order.id || '').replace('order_', ''), 10);
+    return !isNaN(idNum) ? idNum : 0;
+}
+
+function sortOrdersList(list) {
+    const sortKey = currentOrdersSort || 'orderDate_desc';
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+        switch (sortKey) {
+            case 'orderDate_asc':
+                return getOrderTimestampForSort(a, 'orderDate') - getOrderTimestampForSort(b, 'orderDate');
+            case 'orderDate_desc':
+                return getOrderTimestampForSort(b, 'orderDate') - getOrderTimestampForSort(a, 'orderDate');
+            case 'deliveryDate_asc':
+                return getOrderTimestampForSort(a, 'deliveryDate') - getOrderTimestampForSort(b, 'deliveryDate');
+            case 'deliveryDate_desc':
+                return getOrderTimestampForSort(b, 'deliveryDate') - getOrderTimestampForSort(a, 'deliveryDate');
+            case 'price_desc': {
+                const pa = Number(a.finalPrice !== undefined ? a.finalPrice : (a.totalPrice || 0));
+                const pb = Number(b.finalPrice !== undefined ? b.finalPrice : (b.totalPrice || 0));
+                return pb - pa;
+            }
+            case 'price_asc': {
+                const pa = Number(a.finalPrice !== undefined ? a.finalPrice : (a.totalPrice || 0));
+                const pb = Number(b.finalPrice !== undefined ? b.finalPrice : (b.totalPrice || 0));
+                return pa - pb;
+            }
+            case 'client_asc':
+                return String(a.clientName || '').localeCompare(String(b.clientName || ''), 'es', { sensitivity: 'base' });
+            case 'client_desc':
+                return String(b.clientName || '').localeCompare(String(a.clientName || ''), 'es', { sensitivity: 'base' });
+            case 'qty_desc': {
+                const qa = Number(a.quantity || 1);
+                const qb = Number(b.quantity || 1);
+                return qb - qa;
+            }
+            case 'qty_asc': {
+                const qa = Number(a.quantity || 1);
+                const qb = Number(b.quantity || 1);
+                return qa - qb;
+            }
+            default:
+                return getOrderTimestampForSort(b, 'orderDate') - getOrderTimestampForSort(a, 'orderDate');
+        }
+    });
+    return sorted;
+}
 
 function isOrderDeleted(order) {
     return !!(order && (order.deleted || order.status === 'Eliminado'));
@@ -4734,7 +4817,14 @@ window.renderOrdersTable = function () {
         return;
     }
 
-    filteredOrders.forEach(order => {
+    const sortSelect = document.getElementById('orders-sort-select');
+    if (sortSelect && currentOrdersSort && Array.from(sortSelect.options).some(o => o.value === currentOrdersSort)) {
+        sortSelect.value = currentOrdersSort;
+    }
+
+    const sortedOrders = sortOrdersList(filteredOrders);
+
+    sortedOrders.forEach(order => {
         const deleted = isOrderDeleted(order);
         const statusSelectHtml = buildOrderStatusSelectHtml(order.id, deleted ? 'Eliminado' : order.status);
         const paymentSelectHtml = buildOrderPaymentSelectHtml(order.id, order.payment);
