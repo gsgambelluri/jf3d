@@ -584,9 +584,17 @@ window.syncFromCloud = async function () {
 
             if (cloudOrders && cloudOrders.length > 0) {
                 appState.orders = cloudOrders.map(r => {
-                    const productsList = Array.isArray(r.products) ? r.products.map(p => typeof p === 'object' && p !== null ? `${p.quantity > 1 ? p.quantity + 'x ' : ''}${p.title}` : p) : [];
-                    const itemsList = Array.isArray(r.products) && r.products.length > 0 && typeof r.products[0] === 'object' ? r.products : [];
-                    const qty = parseFloat(r.quantity) || (itemsList.reduce((acc, it) => acc + (it.quantity || 1), 0)) || (productsList.length || 1);
+                    const rawItems = Array.isArray(r.products) && r.products.length > 0 && typeof r.products[0] === 'object' ? r.products : [];
+                    const customOptItems = rawItems.filter(it => it && it.isCustomOptional);
+                    const regularItems = rawItems.filter(it => it && !it.isCustomOptional);
+                    const extractedCustomProduct = customOptItems.map(it => it.title).filter(Boolean).join(', ');
+
+                    const productsList = Array.isArray(r.products)
+                        ? r.products
+                            .filter(p => !(typeof p === 'object' && p !== null && p.isCustomOptional))
+                            .map(p => typeof p === 'object' && p !== null ? `${p.quantity > 1 ? p.quantity + 'x ' : ''}${p.title}` : p)
+                        : [];
+                    const qty = parseFloat(r.quantity) || (regularItems.reduce((acc, it) => acc + (it.quantity || 1), 0)) || (productsList.length || 1);
                     const finalP = parseFloat(r.final_price) || parseFloat(r.total_price) || 0;
                     const sugTotalP = parseFloat(r.suggested_total_price) || finalP;
                     const sugUnitP = parseFloat(r.suggested_unit_price) || (qty > 0 ? sugTotalP / qty : 0);
@@ -603,7 +611,8 @@ window.syncFromCloud = async function () {
                         finalPrice: finalP,
                         totalPrice: finalP,
                         products: productsList,
-                        items: itemsList,
+                        items: rawItems,
+                        customProduct: extractedCustomProduct || '',
                         status: r.status,
                         payment: r.payment,
                         filamentDeducted: !!r.filament_deducted
@@ -689,6 +698,7 @@ window.syncFromCloud = async function () {
                         if (meta.customProductionCost !== undefined) o.customProductionCost = meta.customProductionCost;
                         if (meta.deleted !== undefined) o.deleted = meta.deleted;
                         if (meta.previousStatus !== undefined) o.previousStatus = meta.previousStatus;
+                        if (meta.customProduct && !o.customProduct) o.customProduct = meta.customProduct;
                     }
                 });
             }
@@ -1737,6 +1747,8 @@ function findOrderProductImage(order) {
 
 function buildOrderWhatsAppMessage(order) {
     const productsList = Array.isArray(order.products) ? order.products.join(', ') : (order.products || 'Sin especificar');
+    const customText = typeof getOrderCustomProductText === 'function' ? getOrderCustomProductText(order) : (order.customProduct || '');
+    const showCustomLine = customText && !productsList.toLowerCase().includes(customText.toLowerCase());
     const qty = Number(order.quantity || 1);
     const finalPrice = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
     const orderDateStr = formatDateDisplay(order.orderDate || order.date);
@@ -1747,13 +1759,14 @@ function buildOrderWhatsAppMessage(order) {
         `━━━━━━━━━━━━━━━━━━`,
         `👤 *Cliente:* ${order.clientName}`,
         `📋 *Productos:* ${productsList}`,
+        showCustomLine ? `📝 *Personalizado / Opcional:* ${customText}` : null,
         `🔢 *Cantidad Total:* ${qty} u.`,
         `💰 *Valor a Cobrar:* $ ${finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
         `💳 *Estado Pago:* ${order.payment || 'Pendiente'}`,
         `🖨️ *Estado:* ${order.status || 'En Cola'}`,
         `📅 *Fecha Pedido:* ${orderDateStr}`,
         `🚚 *Entrega Prometida:* ${deliveryDateStr}`
-    ].join('\n');
+    ].filter(Boolean).join('\n');
 }
 
 function buildCostWhatsAppMessage(prod, isUpdate = false) {
@@ -4254,10 +4267,137 @@ window.openNewOrderModal = function () {
                 productListBox.appendChild(item);
             });
         }
+        productListBox.scrollTop = 0;
     }
 
+    renderSelectedOrderProductsSummary();
     modal.classList.add('active');
 };
+
+window.renderSelectedOrderProductsSummary = function () {
+    const summaryEl = document.getElementById('order-selected-products-summary');
+    if (!summaryEl) return;
+
+    const selectedEntries = [];
+    document.querySelectorAll('#order-product-list .order-product-item').forEach(item => {
+        const cb = item.querySelector('.order-prod-checkbox');
+        const qtyInput = item.querySelector('.order-prod-qty');
+        if (cb && cb.checked) {
+            const qty = Math.max(1, parseInt(qtyInput ? qtyInput.value : 1, 10) || 1);
+            const price = parseFloat(cb.dataset.price) || 0;
+            selectedEntries.push({
+                title: cb.value,
+                qty,
+                price,
+                subtotal: qty * price
+            });
+        }
+    });
+
+    const customText = (document.getElementById('order-custom-product')?.value || '').trim();
+
+    if (selectedEntries.length === 0 && !customText) {
+        summaryEl.style.display = 'none';
+        summaryEl.innerHTML = '';
+        return;
+    }
+
+    const totalUnits = selectedEntries.reduce((acc, it) => acc + it.qty, 0);
+    const escAttr = (str) => String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+
+    let rowsHtml = '';
+    selectedEntries.forEach(entry => {
+        const safeTitle = escAttr(entry.title);
+        rowsHtml += `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 9px; background:rgba(10,12,16,0.75); border:1px solid rgba(56,189,248,0.28); border-radius:6px;">
+                <div style="min-width:0; flex:1;">
+                    <strong style="font-size:12.5px; color:var(--text-primary); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${entry.title}">
+                        ✓ ${entry.title}
+                    </strong>
+                    <span style="font-size:11px; color:var(--text-secondary);">
+                        Unit.: $ ${entry.price.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} • Subt.: <strong style="color:var(--success);">$ ${entry.subtotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                    </span>
+                </div>
+                <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+                    <button type="button" class="btn btn-secondary btn-small" onclick="adjustSelectedOrderProductQty('${safeTitle}', -1)" style="width:24px; height:24px; padding:0; font-size:13px; line-height:1;" title="Restar 1">−</button>
+                    <span style="min-width:24px; text-align:center; font-weight:700; font-size:12.5px; color:white;">${entry.qty}</span>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="adjustSelectedOrderProductQty('${safeTitle}', 1)" style="width:24px; height:24px; padding:0; font-size:13px; line-height:1;" title="Sumar 1">+</button>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="removeSelectedOrderProduct('${safeTitle}')" style="width:auto; padding:3px 7px; font-size:11px; color:#f87171; border-color:rgba(239,68,68,0.35); margin-left:3px;" title="Quitar producto del pedido">✕</button>
+                </div>
+            </div>
+        `;
+    });
+
+    const customHtml = customText
+        ? `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 9px; background:rgba(168,85,247,0.12); border:1px dashed rgba(192,132,252,0.45); border-radius:6px;">
+                <div style="min-width:0; flex:1; font-size:12px; color:#e9d5ff;">
+                    <strong>📝 Personalizado / Opcional:</strong> ${customText}
+                </div>
+                <button type="button" class="btn btn-secondary btn-small" onclick="const inp=document.getElementById('order-custom-product'); if(inp){inp.value=''; onCustomProductInput();}" style="width:auto; padding:2px 7px; font-size:11px; color:#f87171; border-color:rgba(239,68,68,0.3);" title="Borrar detalle opcional">✕</button>
+            </div>
+        `
+        : '';
+
+    const headerLabel = selectedEntries.length > 0
+        ? `✅ Productos Seleccionados (${selectedEntries.length} ${selectedEntries.length === 1 ? 'producto' : 'productos'} • ${totalUnits} u.)`
+        : `📝 Detalle / Producto Personalizado`;
+
+    summaryEl.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
+            <strong style="font-size:12px; color:#38bdf8; letter-spacing:0.2px;">${headerLabel}</strong>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+            ${rowsHtml}
+            ${customHtml}
+        </div>
+    `;
+    summaryEl.style.display = 'block';
+};
+
+window.removeSelectedOrderProduct = function (title) {
+    const targetLower = String(title || '').trim().toLowerCase();
+    document.querySelectorAll('#order-product-list .order-product-item').forEach(item => {
+        if ((item.dataset.title || '').trim().toLowerCase() === targetLower) {
+            const cb = item.querySelector('.order-prod-checkbox');
+            if (cb) cb.checked = false;
+            item.classList.remove('selected');
+        }
+    });
+    recalculateOrderTotals();
+};
+
+window.adjustSelectedOrderProductQty = function (title, delta) {
+    const targetLower = String(title || '').trim().toLowerCase();
+    document.querySelectorAll('#order-product-list .order-product-item').forEach(item => {
+        if ((item.dataset.title || '').trim().toLowerCase() === targetLower) {
+            const qtyInput = item.querySelector('.order-prod-qty');
+            if (qtyInput) {
+                const nextQty = Math.max(1, (parseInt(qtyInput.value, 10) || 1) + delta);
+                qtyInput.value = nextQty;
+            }
+        }
+    });
+    recalculateOrderTotals();
+};
+
+function getOrderCustomProductText(order) {
+    if (!order) return '';
+    if (order.customProduct && String(order.customProduct).trim()) {
+        return String(order.customProduct).trim();
+    }
+    if (Array.isArray(order.items)) {
+        const optParts = order.items
+            .filter(it => it && it.isCustomOptional && it.title)
+            .map(it => String(it.title).trim())
+            .filter(Boolean);
+        if (optParts.length > 0) return optParts.join(', ');
+    }
+    if (appState.orderFinancialMeta && appState.orderFinancialMeta[order.id]?.customProduct) {
+        return String(appState.orderFinancialMeta[order.id].customProduct).trim();
+    }
+    return '';
+}
 
 window.openEditOrderModal = function (orderId) {
     const order = (appState.orders || []).find(o => o.id === orderId);
@@ -4287,9 +4427,14 @@ window.openEditOrderModal = function (orderId) {
 
     // Extract items to match against catalog checkboxes or custom product input
     const parsedOrderItems = [];
+    const savedCustomParts = [];
+
     if (Array.isArray(order.items) && order.items.length > 0) {
         order.items.forEach(it => {
-            if (it && it.title) {
+            if (!it || !it.title) return;
+            if (it.isCustomOptional) {
+                savedCustomParts.push(String(it.title).trim());
+            } else {
                 parsedOrderItems.push({
                     title: String(it.title).trim(),
                     quantity: Math.max(1, parseInt(it.quantity || 1, 10) || 1)
@@ -4316,7 +4461,9 @@ window.openEditOrderModal = function (orderId) {
     }
 
     const unmatchedCustomTitles = [];
+    const productListBox = document.getElementById('order-product-list');
     const domItems = Array.from(document.querySelectorAll('#order-product-list .order-product-item'));
+    const selectedDomNodes = [];
 
     parsedOrderItems.forEach(orderIt => {
         const targetLower = orderIt.title.toLowerCase();
@@ -4327,14 +4474,35 @@ window.openEditOrderModal = function (orderId) {
             if (cb) cb.checked = true;
             if (qtyInput) qtyInput.value = orderIt.quantity;
             matchingDom.classList.add('selected');
+            selectedDomNodes.push(matchingDom);
         } else {
             unmatchedCustomTitles.push(orderIt.title);
         }
     });
 
+    // Move selected items to the very top of #order-product-list so they are immediately visible!
+    if (productListBox && selectedDomNodes.length > 0) {
+        selectedDomNodes.reverse().forEach(node => {
+            productListBox.insertBefore(node, productListBox.firstChild);
+        });
+        productListBox.scrollTop = 0;
+    }
+
+    const explicitCustom = getOrderCustomProductText(order);
+    const mergedCustomList = [];
+    const pushUniqueCustom = (txt) => {
+        const clean = String(txt || '').trim();
+        if (clean && !mergedCustomList.some(x => x.toLowerCase() === clean.toLowerCase())) {
+            mergedCustomList.push(clean);
+        }
+    };
+    if (explicitCustom) pushUniqueCustom(explicitCustom);
+    savedCustomParts.forEach(pushUniqueCustom);
+    unmatchedCustomTitles.forEach(pushUniqueCustom);
+
     const customProdInput = document.getElementById('order-custom-product');
     if (customProdInput) {
-        customProdInput.value = unmatchedCustomTitles.join(', ');
+        customProdInput.value = mergedCustomList.join(', ');
     }
 
     const quantity = Number(order.quantity || 1);
@@ -4366,6 +4534,7 @@ window.openEditOrderModal = function (orderId) {
         depositInput.dataset.userModified = (order.depositAmount !== undefined && order.depositAmount !== null) ? 'true' : 'false';
     }
     onOrderPaymentTypeChange();
+    renderSelectedOrderProductsSummary();
 };
 
 window.onOrderPaymentTypeChange = function () {
@@ -4466,6 +4635,7 @@ window.recalculateOrderTotals = function () {
         }
     }
     if (typeof onOrderFinalPriceInput === 'function') onOrderFinalPriceInput();
+    if (typeof renderSelectedOrderProductsSummary === 'function') renderSelectedOrderProductsSummary();
 };
 
 window.onOrderFinancialChange = function (source) {
@@ -4484,6 +4654,7 @@ window.onOrderFinancialChange = function (source) {
         finalPriceInput.value = totalSug.toFixed(2);
     }
     if (typeof onOrderFinalPriceInput === 'function') onOrderFinalPriceInput();
+    if (typeof renderSelectedOrderProductsSummary === 'function') renderSelectedOrderProductsSummary();
 };
 
 window.syncOrderSuggestedPrice = function () {
@@ -4515,6 +4686,7 @@ window.onCustomProductInput = function () {
             }
         }
     }
+    if (typeof renderSelectedOrderProductsSummary === 'function') renderSelectedOrderProductsSummary();
 };
 
 window.filterOrderProducts = function (query) {
@@ -4599,7 +4771,14 @@ window.saveNewOrder = function () {
             productsStrings.push(it.quantity > 1 ? `${it.quantity}x ${it.title}` : it.title);
         });
         if (customProdTitle) {
-            productsStrings.push(customProdTitle);
+            checkedItems.push({
+                title: customProdTitle,
+                quantity: 1,
+                unitSuggestedPrice: 0,
+                totalSuggestedPrice: 0,
+                weightGrams: 0,
+                isCustomOptional: true
+            });
         }
         suggestedUnitPrice = totalQuantity > 0 ? (suggestedTotalPrice / totalQuantity) : 0;
     } else {
@@ -4612,7 +4791,8 @@ window.saveNewOrder = function () {
             quantity: totalQuantity,
             unitSuggestedPrice: suggestedUnitPrice,
             totalSuggestedPrice: suggestedTotalPrice,
-            weightGrams: 50 * totalQuantity
+            weightGrams: 50 * totalQuantity,
+            isCustom: true
         });
     }
 
@@ -4640,6 +4820,7 @@ window.saveNewOrder = function () {
             existingOrder.totalPrice = Number(finalPrice.toFixed(2));
             existingOrder.products = productsStrings;
             existingOrder.items = checkedItems;
+            existingOrder.customProduct = customProdTitle;
             existingOrder.payment = payment;
             existingOrder.depositAmount = Number(depositAmount.toFixed(2));
             syncOrderFinancialMeta(existingOrder);
@@ -4668,6 +4849,7 @@ window.saveNewOrder = function () {
         totalPrice: Number(finalPrice.toFixed(2)),
         products: productsStrings,
         items: checkedItems,
+        customProduct: customProdTitle,
         status: 'En Cola',
         payment,
         depositAmount: Number(depositAmount.toFixed(2)),
@@ -4953,7 +5135,8 @@ window.renderOrdersTable = function () {
             const idText = normalizeSearchStr(`#${(order.id || '').slice(-4)}`);
             const clientText = normalizeSearchStr(order.clientName || '');
             const prodsText = normalizeSearchStr(Array.isArray(order.products) ? order.products.join(' ') : (order.products || ''));
-            if (!idText.includes(searchQuery) && !clientText.includes(searchQuery) && !prodsText.includes(searchQuery)) {
+            const customText = normalizeSearchStr(getOrderCustomProductText(order));
+            if (!idText.includes(searchQuery) && !clientText.includes(searchQuery) && !prodsText.includes(searchQuery) && !customText.includes(searchQuery)) {
                 return false;
             }
         }
@@ -5006,6 +5189,14 @@ window.renderOrdersTable = function () {
         const quantity = Number(order.quantity || (order.products ? order.products.length : 1)) || 1;
         const finalPrice = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
         const productsListText = Array.isArray(order.products) ? order.products.join(', ') : (order.products || '');
+        const customProductText = getOrderCustomProductText(order);
+        const showSeparateCustomBadge = customProductText && productsListText.toLowerCase() !== customProductText.toLowerCase() && !productsListText.toLowerCase().includes(customProductText.toLowerCase());
+        const customTableSubHtml = showSeparateCustomBadge
+            ? `<div style="font-size:11px; color:#c084fc; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${customProductText}">📝 ${customProductText}</div>`
+            : '';
+        const customCardSubHtml = showSeparateCustomBadge
+            ? `<div style="font-size:11.5px; color:#e9d5ff; background:rgba(168,85,247,0.1); border:1px dashed rgba(192,132,252,0.35); border-radius:6px; padding:5px 9px; margin-top:-4px;">📝 <strong>Opcional:</strong> ${customProductText}</div>`
+            : '';
         const prodImgSrc = findOrderProductImage(order);
         const thumbHtml = prodImgSrc
             ? `<img src="${prodImgSrc}" alt="Producto" style="width:28px; height:28px; object-fit:cover; border-radius:6px; border:1px solid var(--border-color); flex-shrink:0;">`
@@ -5050,10 +5241,13 @@ window.renderOrdersTable = function () {
             <td style="white-space:nowrap;"><strong>#${order.id.slice(-4)}</strong></td>
             <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">📅 ${formattedOrderDate}</td>
             <td><strong style="color:var(--text-primary); font-size:13px;">${order.clientName}</strong></td>
-            <td style="max-width:210px;" title="${productsListText}">
+            <td style="max-width:220px;" title="${productsListText}${showSeparateCustomBadge ? ' | Opcional: ' + customProductText : ''}">
                 <div style="display:flex; align-items:center; gap:8px;">
                     ${thumbHtml}
-                    <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12.5px;">${productsListText}</span>
+                    <div style="min-width:0; flex:1;">
+                        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12.5px; display:block;">${productsListText}</span>
+                        ${customTableSubHtml}
+                    </div>
                 </div>
             </td>
             <td style="text-align: center;">
@@ -5104,6 +5298,7 @@ window.renderOrdersTable = function () {
                     </div>
                     <span class="badge" style="background:rgba(255,255,255,0.08); font-weight:700; font-size:11.5px; padding:3px 9px; border-radius:999px; flex-shrink:0;">${quantity} u.</span>
                 </div>
+                ${customCardSubHtml}
 
                 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07);">
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -5168,8 +5363,11 @@ window.openViewOrderModal = function (orderId) {
     // Build detailed items breakdown
     const internalList = appState.internalProducts || [];
     const itemsToDisplay = [];
+    const customProductText = getOrderCustomProductText(order);
+
     if (Array.isArray(order.items) && order.items.length > 0) {
         order.items.forEach(it => {
+            if (!it || it.isCustomOptional) return;
             const matchProd = internalList.find(p => p.title && it.title && p.title.trim().toLowerCase() === it.title.trim().toLowerCase());
             itemsToDisplay.push({
                 title: it.title || 'Producto',
@@ -5195,6 +5393,16 @@ window.openViewOrderModal = function (orderId) {
             });
         });
     }
+
+    const customNoteSectionHtml = customProductText
+        ? `
+            <!-- Producto Personalizado / Detalle Opcional -->
+            <div style="background: rgba(168, 85, 247, 0.1); border: 1px dashed rgba(192, 132, 252, 0.45); border-radius: 8px; padding: 10px 12px;">
+                <span style="font-size: 11px; text-transform: uppercase; color: #c084fc; font-weight: 700; letter-spacing: 0.4px; display: block; margin-bottom: 3px;">📝 Producto Personalizado / Detalle Opcional</span>
+                <div style="font-size: 13px; color: var(--text-primary); font-weight: 500; white-space: pre-wrap;">${customProductText}</div>
+            </div>
+        `
+        : '';
 
     let itemsRowsHtml = '';
     itemsToDisplay.forEach(it => {
@@ -5294,6 +5502,8 @@ window.openViewOrderModal = function (orderId) {
             <strong style="font-size:12px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.4px;">📦 Productos Incluidos (${quantity} unidades en total)</strong>
             ${itemsRowsHtml}
         </div>
+
+        ${customNoteSectionHtml}
 
         <!-- Estado de Stock de Filamento -->
         <div style="font-size: 11.5px; color: var(--text-secondary); background: rgba(10, 12, 16, 0.5); border: 1px solid var(--border-color); border-radius: 8px; padding: 9px 12px;">
@@ -5412,7 +5622,8 @@ function syncOrderFinancialMeta(order) {
         depositAmount: order.depositAmount,
         customProductionCost: order.customProductionCost,
         deleted: !!order.deleted,
-        previousStatus: order.previousStatus || null
+        previousStatus: order.previousStatus || null,
+        customProduct: order.customProduct || ''
     };
 }
 
@@ -5444,6 +5655,7 @@ window.calculateOrderAutoProductionCost = function (order) {
 
     if (Array.isArray(order.items) && order.items.length > 0) {
         order.items.forEach(it => {
+            if (!it || (it.isCustomOptional && !(Number(it.unitSuggestedPrice) > 0))) return;
             const qty = Math.max(1, Number(it.quantity || 1));
             const titleLower = String(it.title || '').trim().toLowerCase();
             const matchProd = internalList.find(p => p.title && p.title.trim().toLowerCase() === titleLower);

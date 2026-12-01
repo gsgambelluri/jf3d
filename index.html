@@ -1513,6 +1513,13 @@
                         <span style="font-size: 11px; color: var(--text-secondary);">Indica la cantidad por cada
                             producto</span>
                     </div>
+
+                    <!-- Resumen visible inmediato de los productos seleccionados (muy útil al Editar y al armar pedidos) -->
+                    <div id="order-selected-products-summary"
+                        style="display: none; margin-bottom: 10px; background: rgba(0, 153, 255, 0.08); border: 1px solid rgba(0, 153, 255, 0.35); border-radius: 8px; padding: 10px 12px;">
+                        <!-- Poblado dinámicamente por renderSelectedOrderProductsSummary() -->
+                    </div>
+
                     <div style="position: relative; margin-bottom: 8px;">
                         <input type="search" id="order-product-search" name="jf3d_order_prod_filter_q"
                             autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false"
@@ -1528,10 +1535,14 @@
                         <!-- Populated dynamically from internal catalog -->
                     </div>
                     <div style="margin-top: 8px;">
+                        <label for="order-custom-product"
+                            style="font-size: 11.5px; color: var(--text-secondary); display: block; margin-bottom: 4px;">
+                            📝 Producto personalizado o detalle opcional (color, nombre, aclaración...)
+                        </label>
                         <input type="text" id="order-custom-product"
-                            placeholder="➕ O ingresa un producto personalizado (opcional)..."
+                            placeholder="➕ O ingresa un producto personalizado / detalle opcional..."
                             oninput="onCustomProductInput()"
-                            style="padding: 8px 12px; font-size: 12px; width: 100%; border-radius: 6px; background: rgba(10, 12, 16, 0.6); border: 1px dashed var(--border-color); color: var(--text-primary); box-sizing: border-box;">
+                            style="padding: 8px 12px; font-size: 12.5px; width: 100%; border-radius: 6px; background: rgba(10, 12, 16, 0.7); border: 1px dashed rgba(56, 189, 248, 0.4); color: var(--text-primary); box-sizing: border-box;">
                     </div>
                 </div>
 
@@ -2352,7 +2363,7 @@
     <!-- --- EXTERNAL MAMMOTH LIBRARIES & CORE SCRIPTS --- -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=4.3"></script>
+    <script src="app.js?v=4.4"></script>
     <script>
         // Smooth reveal controls for catalog creator specifically
         const fileObserver = new MutationObserver(() => {
