@@ -2321,14 +2321,28 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
     }
 
     .module-header .btn,
-    .module-header button {
+    .module-header button:not(.auth-tab-btn) {
         width: 100% !important;
         justify-content: center !important;
-        padding: 12px 18px !important;
+        padding: 11px 16px !important;
         font-size: 14px !important;
         font-weight: 600 !important;
         border-radius: 10px !important;
         min-height: 44px !important;
+    }
+
+    .module-header .auth-tabs {
+        width: 100% !important;
+        display: flex !important;
+        box-sizing: border-box !important;
+    }
+
+    .module-header .auth-tab-btn {
+        flex: 1 !important;
+        min-height: 38px !important;
+        font-size: 12.5px !important;
+        padding: 7px 10px !important;
+        width: auto !important;
     }
 
     /* 7. KPI Dashboard Cards (2x2 Grid) */
@@ -2504,16 +2518,26 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
     /* 10. Form Controls: Prevent iOS Safari Auto-Zoom (min 16px font-size) */
     input[type="text"],
+    input[type="search"],
     input[type="number"]:not(.spool-meta input):not(.spool-card-actions input):not(.order-prod-qty),
     input[type="password"],
     input[type="email"],
     input[type="date"],
-    select:not(table select),
+    select:not(table select):not(.pill-select),
     textarea {
         font-size: 16px !important;
-        padding: 11px 12px !important;
+        padding: 10px 12px !important;
         border-radius: 8px !important;
         width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    select.pill-select {
+        width: auto !important;
+        font-size: 12px !important;
+        padding: 6px 10px !important;
+        min-height: 34px !important;
+        border-radius: 999px !important;
         box-sizing: border-box !important;
     }
 
@@ -3172,4 +3196,316 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 .dreq-completed-row td {
     background: rgba(16, 185, 129, 0.02);
+}
+
+/* ==========================================================================
+   MOBILE NATIVE EXPERIENCE V2 (DOCK 5 BOTONES, MENÚ MÁS, GRIDS Y CAJA/IMPRESORAS)
+   ========================================================================== */
+.mobile-more-backdrop,
+.mobile-more-sheet {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    /* Topbar safe area & clean compaction */
+    .mobile-topbar {
+        padding-top: max(9px, env(safe-area-inset-top, 0px)) !important;
+        gap: 8px;
+    }
+
+    .mobile-cloud-status {
+        padding: 5px 8px !important;
+        font-size: 10px !important;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    /* Cleaner 5-button Bottom Dock */
+    .mobile-bottom-nav {
+        height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+        padding: 4px 8px max(6px, env(safe-area-inset-bottom, 0px)) 8px !important;
+        gap: 4px;
+    }
+
+    .mobile-nav-item {
+        padding: 6px 4px !important;
+        gap: 3px !important;
+    }
+
+    .mobile-nav-item svg {
+        width: 21px !important;
+        height: 21px !important;
+    }
+
+    .mobile-nav-item span {
+        font-size: 10.5px !important;
+    }
+
+    /* Native "Más Módulos" Bottom Sheet Drawer */
+    .mobile-more-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        z-index: 10000;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s ease;
+    }
+
+    .mobile-more-backdrop.active {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .mobile-more-sheet {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(15, 19, 28, 0.98);
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 22px 22px 0 0;
+        padding: 10px 16px max(22px, env(safe-area-inset-bottom, 16px)) 16px;
+        z-index: 10001;
+        box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.85);
+        transform: translateY(105%);
+        transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+        box-sizing: border-box;
+    }
+
+    .mobile-more-sheet.active {
+        transform: translateY(0);
+    }
+
+    .mobile-more-handle {
+        width: 40px;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.22);
+        margin: 0 auto 2px auto;
+    }
+
+    .mobile-more-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #ffffff;
+        font-size: 15px;
+    }
+
+    .mobile-more-header button {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: none;
+        background: rgba(255, 255, 255, 0.08);
+        color: #cbd5e1;
+        font-size: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .mobile-more-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+
+    .mobile-more-tile {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+        padding: 13px 12px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border-color);
+        color: var(--text-primary);
+        cursor: pointer;
+        text-align: left;
+        transition: all 0.18s ease;
+    }
+
+    .mobile-more-tile.active {
+        background: rgba(0, 153, 255, 0.16);
+        border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .mobile-more-tile:active {
+        transform: scale(0.96);
+    }
+
+    .mobile-more-icon {
+        font-size: 22px;
+        line-height: 1;
+        margin-bottom: 4px;
+    }
+
+    .mobile-more-tile strong {
+        font-size: 13.5px;
+        color: #ffffff;
+    }
+
+    .mobile-more-tile small {
+        font-size: 11px;
+        color: var(--text-secondary);
+    }
+
+    .mobile-more-quick-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding-top: 4px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .mobile-more-quick-actions .btn {
+        min-height: 42px !important;
+        font-size: 12.5px !important;
+        padding: 8px 10px !important;
+        border-radius: 10px !important;
+        justify-content: center !important;
+    }
+
+    /* Fix single-column card grids so they NEVER overflow 360px-430px screens */
+    #orders-cards-grid,
+    #printers-grid,
+    #orders-pending-products-grid {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+    }
+
+    /* Horizontal scrollable filter tab strips (Orders, Cash, Printers) */
+    #view-orders .section-card .auth-tabs,
+    #view-cash .section-card .auth-tabs,
+    #view-printers .section-card .auth-tabs {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 100%;
+    }
+
+    #view-orders .section-card .auth-tabs::-webkit-scrollbar,
+    #view-cash .section-card .auth-tabs::-webkit-scrollbar,
+    #view-printers .section-card .auth-tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    #view-orders .section-card .auth-tab-btn,
+    #view-cash .section-card .auth-tab-btn,
+    #view-printers .section-card .auth-tab-btn {
+        flex: 0 0 auto !important;
+        white-space: nowrap !important;
+        min-height: 34px !important;
+        padding: 6px 11px !important;
+        font-size: 11.5px !important;
+    }
+
+    /* Clean vertical KPI cards for Cash & Printers so large $ figures never clip */
+    #view-cash .kpi-card,
+    #view-printers .kpi-card {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 6px !important;
+        padding: 12px !important;
+    }
+
+    #view-cash .kpi-icon,
+    #view-printers .kpi-icon {
+        width: 30px !important;
+        height: 30px !important;
+    }
+
+    #view-cash .kpi-value,
+    #view-printers .kpi-value {
+        font-size: 17px !important;
+        word-break: break-word;
+    }
+
+    #view-cash .kpi-title,
+    #view-printers .kpi-title {
+        font-size: 10px !important;
+    }
+
+    /* Orders filter controls clean mobile layout */
+    #orders-sort-select,
+    #orders-filter-payment {
+        font-size: 13px !important;
+        padding: 9px 10px !important;
+        min-height: 40px !important;
+        flex: 1 1 140px !important;
+    }
+
+    #orders-search-input,
+    #cash-orders-search,
+    #dreq-search,
+    #internal-catalog-search {
+        min-height: 40px !important;
+    }
+
+    /* Touch-friendly card action buttons */
+    #orders-cards-grid button.btn-small,
+    #printers-grid button.btn-small {
+        min-height: 36px !important;
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+    }
+
+    /* Pending products summary header compaction on mobile */
+    #orders-pending-products-card {
+        padding: 12px !important;
+    }
+
+    /* Cash custom date range wrap cleanly */
+    #cash-custom-dates-box {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    #cash-custom-dates-box input[type="date"] {
+        flex: 1;
+        min-width: 0;
+        font-size: 13px !important;
+        padding: 6px 8px !important;
+    }
+
+    /* Internal catalog search box full width on mobile */
+    #view-calculator #internal-catalog-search {
+        width: 100% !important;
+    }
+}
+
+@media (max-width: 600px) {
+    /* Stack 3-column and custom inline modal grids cleanly on mobile */
+    .order-extra-cost-grid,
+    .modal-body div[style*="grid-template-columns: 1fr 1fr 1fr"],
+    .modal-body div[style*="grid-template-columns: 1fr 1fr 1.3fr"],
+    .modal-body div[style*="grid-template-columns: 1fr 1.4fr"],
+    .modal-body div[style*="grid-template-columns: 1fr 1.5fr"] {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+}
+
+@media (max-width: 390px) {
+    #view-cash .kpi-grid,
+    #view-printers .kpi-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .mobile-topbar .whatsapp-status-text,
+    .mobile-topbar .cloud-status-text {
+        max-width: 58px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 }

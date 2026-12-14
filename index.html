@@ -3,10 +3,14 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0d0f12">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>JF 3D STUDIO - Sistema Integrado de Gestión</title>
     <link rel="icon" type="image/jpeg" href="logo.jpg">
-    <link rel="stylesheet" href="styles.css?v=2.1">
+    <link rel="apple-touch-icon" href="logo.jpg">
+    <link rel="stylesheet" href="styles.css?v=2.2">
 </head>
 
 <body>
@@ -1575,7 +1579,7 @@
 
         </main>
 
-        <!-- --- MOBILE BOTTOM DOCK / NAVIGATION BAR --- -->
+        <!-- --- MOBILE BOTTOM DOCK / NAVIGATION BAR (5 ACCESOS PRINCIPALES + MENÚ MÁS) --- -->
         <nav class="mobile-bottom-nav no-print">
             <button type="button" class="mobile-nav-item active" id="btn-mob-nav-dashboard"
                 onclick="switchModule('dashboard')">
@@ -1602,41 +1606,6 @@
                 </svg>
                 <span>Caja</span>
             </button>
-            <button type="button" class="mobile-nav-item" id="btn-mob-nav-design-requests"
-                onclick="switchModule('design-requests')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-                </svg>
-                <span>Diseños</span>
-            </button>
-            <button type="button" class="mobile-nav-item" id="btn-mob-nav-catalog" onclick="switchModule('catalog')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
-                </svg>
-                <span>Catálogo</span>
-            </button>
-            <button type="button" class="mobile-nav-item" id="btn-mob-nav-calculator"
-                onclick="switchModule('calculator')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M15.75 15.75V18m-3-9v8.25m-3-3v3m3-12h.008v.008H12.75V5.25zm0 2.25h.008v.008H12.75V7.5zm0 2.25h.008v.008H12.75V9.75zM3.75 19.5h16.5a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0020.25 4.5H3.75A2.25 2.25 0 001.5 6.75v10.5a2.25 2.25 0 002.25 2.25z" />
-                </svg>
-                <span>Costos</span>
-            </button>
-            <button type="button" class="mobile-nav-item" id="btn-mob-nav-inventory"
-                onclick="switchModule('inventory')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
-                </svg>
-                <span>Insumos</span>
-            </button>
             <button type="button" class="mobile-nav-item" id="btn-mob-nav-printers"
                 onclick="switchModule('printers')">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
@@ -1646,7 +1615,63 @@
                 </svg>
                 <span>Impresoras</span>
             </button>
+            <button type="button" class="mobile-nav-item" id="btn-mob-nav-more" onclick="toggleMobileMoreMenu()">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                </svg>
+                <span>Más</span>
+            </button>
         </nav>
+
+        <!-- --- MOBILE "MÁS MÓDULOS" BOTTOM SHEET DRAWER --- -->
+        <div class="mobile-more-backdrop no-print" id="mobile-more-backdrop" onclick="closeMobileMoreMenu()"></div>
+        <div class="mobile-more-sheet no-print" id="mobile-more-sheet">
+            <div class="mobile-more-handle"></div>
+            <div class="mobile-more-header">
+                <strong>Más Módulos y Herramientas</strong>
+                <button type="button" onclick="closeMobileMoreMenu()" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="mobile-more-grid">
+                <button type="button" class="mobile-more-tile" id="btn-mob-more-calculator"
+                    onclick="switchModuleFromMore('calculator')">
+                    <span class="mobile-more-icon">🧮</span>
+                    <strong>Calculadora</strong>
+                    <small>Costos y catálogo</small>
+                </button>
+                <button type="button" class="mobile-more-tile" id="btn-mob-more-design-requests"
+                    onclick="switchModuleFromMore('design-requests')">
+                    <span class="mobile-more-icon">🎨</span>
+                    <strong>Diseño y Costeo</strong>
+                    <small>Solicitudes STL</small>
+                </button>
+                <button type="button" class="mobile-more-tile" id="btn-mob-more-inventory"
+                    onclick="switchModuleFromMore('inventory')">
+                    <span class="mobile-more-icon">🧵</span>
+                    <strong>Insumos</strong>
+                    <small>Stock filamentos</small>
+                </button>
+                <button type="button" class="mobile-more-tile" id="btn-mob-more-catalog"
+                    onclick="switchModuleFromMore('catalog')">
+                    <span class="mobile-more-icon">📖</span>
+                    <strong>Catálogo Ventas</strong>
+                    <small>PDF imprimible</small>
+                </button>
+            </div>
+            <div class="mobile-more-quick-actions">
+                <button type="button" class="btn btn-secondary"
+                    onclick="closeMobileMoreMenu(); openNewOrderModal();"
+                    style="background: rgba(0,153,255,0.14); border-color: rgba(0,153,255,0.4); color: #38bdf8; font-weight: 700;">
+                    ➕ Nuevo Pedido Rápido
+                </button>
+                <button type="button" class="btn btn-secondary"
+                    onclick="closeMobileMoreMenu(); openWhatsAppModal();"
+                    style="background: rgba(37,211,102,0.1); border-color: rgba(37,211,102,0.35); color: #25D366; font-weight: 600;">
+                    📲 Configurar WhatsApp
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- --- LOADING SCREEN OVERLAY --- -->
@@ -1808,7 +1833,7 @@
                                 Total extra: $ 0,00
                             </span>
                         </div>
-                        <div style="display: grid; grid-template-columns: 2fr 1fr 1.1fr; gap: 8px; align-items: end;">
+                        <div class="order-extra-cost-grid" style="display: grid; grid-template-columns: 2fr 1fr 1.1fr; gap: 8px; align-items: end;">
                             <div class="form-group" style="margin: 0;">
                                 <label for="order-extra-cost-desc"
                                     style="font-size: 10.5px; color: var(--text-secondary);">Detalle del accesorio /
@@ -2842,7 +2867,7 @@
     <!-- --- EXTERNAL MAMMOTH LIBRARIES & CORE SCRIPTS --- -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=4.9"></script>
+    <script src="app.js?v=5.1"></script>
     <script>
         // Smooth reveal controls for catalog creator specifically
         const fileObserver = new MutationObserver(() => {

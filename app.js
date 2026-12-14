@@ -2783,8 +2783,32 @@ function syncSidebarInputsFromState() {
     });
 }
 
+// --- MOBILE "MÁS MÓDULOS" BOTTOM SHEET MENU ---
+window.toggleMobileMoreMenu = function () {
+    const sheet = document.getElementById('mobile-more-sheet');
+    const backdrop = document.getElementById('mobile-more-backdrop');
+    if (!sheet || !backdrop) return;
+    const isOpen = sheet.classList.contains('active');
+    sheet.classList.toggle('active', !isOpen);
+    backdrop.classList.toggle('active', !isOpen);
+};
+
+window.closeMobileMoreMenu = function () {
+    const sheet = document.getElementById('mobile-more-sheet');
+    const backdrop = document.getElementById('mobile-more-backdrop');
+    if (sheet) sheet.classList.remove('active');
+    if (backdrop) backdrop.classList.remove('active');
+};
+
+window.switchModuleFromMore = function (moduleName) {
+    closeMobileMoreMenu();
+    switchModule(moduleName);
+};
+
 // --- GLOBAL MULTI-MODULE NAVIGATOR (SPA ROUTING) ---
 window.switchModule = function (moduleName) {
+    closeMobileMoreMenu();
+
     // Update desktop sidebar buttons
     document.querySelectorAll('.system-sidebar .nav-item').forEach(btn => {
         btn.classList.remove('active');
@@ -2792,12 +2816,22 @@ window.switchModule = function (moduleName) {
     const activeBtn = document.getElementById(`btn-nav-${moduleName}`);
     if (activeBtn) activeBtn.classList.add('active');
 
-    // Update mobile bottom nav buttons
+    // Update mobile bottom nav buttons (and highlight "Más" if module lives inside drawer)
     document.querySelectorAll('.mobile-bottom-nav .mobile-nav-item').forEach(btn => {
         btn.classList.remove('active');
     });
+    document.querySelectorAll('.mobile-more-tile').forEach(tile => {
+        tile.classList.remove('active');
+    });
     const activeMobileBtn = document.getElementById(`btn-mob-nav-${moduleName}`);
-    if (activeMobileBtn) activeMobileBtn.classList.add('active');
+    if (activeMobileBtn) {
+        activeMobileBtn.classList.add('active');
+    } else {
+        const moreBtn = document.getElementById('btn-mob-nav-more');
+        if (moreBtn) moreBtn.classList.add('active');
+        const moreTile = document.getElementById(`btn-mob-more-${moduleName}`);
+        if (moreTile) moreTile.classList.add('active');
+    }
 
     // Update mobile header current section badge
     const mobileSectionBadge = document.getElementById('mobile-current-section');
@@ -4816,9 +4850,27 @@ window.saveNewOrder = function () {
     if (typeof notifyNewOrderWhatsApp === 'function') notifyNewOrderWhatsApp(newOrder);
 };
 
+function isMobileViewport() {
+    return window.innerWidth <= 768;
+}
+
 let currentOrderStatusFilter = 'all';
-let currentOrdersViewMode = localStorage.getItem('jf3d_orders_view_mode_v3') || 'table';
+let lastOrdersViewportMobile = isMobileViewport();
+let currentOrdersViewMode = lastOrdersViewportMobile
+    ? 'cards'
+    : (localStorage.getItem('jf3d_orders_view_mode_desktop') || 'table');
 let currentOrdersSort = localStorage.getItem('jf3d_orders_sort') || 'orderDate_desc';
+
+window.addEventListener('resize', () => {
+    const nowMobile = isMobileViewport();
+    if (nowMobile !== lastOrdersViewportMobile) {
+        lastOrdersViewportMobile = nowMobile;
+        const nextMode = nowMobile ? 'cards' : (localStorage.getItem('jf3d_orders_view_mode_desktop') || 'table');
+        if (typeof setOrdersViewMode === 'function') {
+            setOrdersViewMode(nextMode, { skipSave: true });
+        }
+    }
+});
 
 window.onOrdersSortSelectChange = function (sortVal) {
     currentOrdersSort = sortVal || 'orderDate_desc';
@@ -4913,9 +4965,11 @@ function normalizeActiveOrderStatus(rawStatus) {
     return 'En Cola';
 }
 
-window.setOrdersViewMode = function (mode) {
+window.setOrdersViewMode = function (mode, opts = {}) {
     currentOrdersViewMode = mode === 'cards' ? 'cards' : 'table';
-    try { localStorage.setItem('jf3d_orders_view_mode_v3', currentOrdersViewMode); } catch (e) { }
+    if (!opts.skipSave && !isMobileViewport()) {
+        try { localStorage.setItem('jf3d_orders_view_mode_desktop', currentOrdersViewMode); } catch (e) { }
+    }
 
     const btnTable = document.getElementById('btn-orders-view-table');
     const btnCards = document.getElementById('btn-orders-view-cards');
@@ -4989,7 +5043,7 @@ function buildOrderStatusSelectHtml(orderId, currentStatus) {
         { val: 'Entregado', label: '🚚 Entregado' }
     ];
     const pillStyle = getPrintStatusPillStyle(normalized);
-    let html = `<select onchange="updateOrderStatus('${orderId}', 'status', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 600; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${pillStyle}">`;
+    let html = `<select class="pill-select" onchange="updateOrderStatus('${orderId}', 'status', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 600; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${pillStyle}">`;
     statusOptions.forEach(opt => {
         const selected = normalized === opt.val ? 'selected' : '';
         html += `<option value="${opt.val}" ${selected} style="background:#0f172a; color:white;">${opt.label}</option>`;
@@ -5005,7 +5059,7 @@ function buildOrderPaymentSelectHtml(orderId, currentPayment) {
         { val: 'Pagado Completo', label: '✅ Pagado' }
     ];
     const pillStyle = getPaymentStatusPillStyle(currentPayment);
-    let html = `<select onchange="updateOrderStatus('${orderId}', 'payment', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 600; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${pillStyle}">`;
+    let html = `<select class="pill-select" onchange="updateOrderStatus('${orderId}', 'payment', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 600; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${pillStyle}">`;
     paymentOptions.forEach(opt => {
         const selected = (currentPayment || 'Pendiente') === opt.val ? 'selected' : '';
         html += `<option value="${opt.val}" ${selected} style="background:#0f172a; color:white;">${opt.label}</option>`;
@@ -7565,7 +7619,7 @@ window.renderPrintersModule = function () {
             const maintDue = p.status !== 'En Camino' && hoursSinceMaint >= interval;
             const maintLogsCount = Array.isArray(p.maintenanceLogs) ? p.maintenanceLogs.length : 0;
 
-            let statusSelectHtml = `<select onchange="updatePrinterStatus('${p.id}', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 700; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${getPrinterStatusPillStyle(p.status)}">`;
+            let statusSelectHtml = `<select class="pill-select" onchange="updatePrinterStatus('${p.id}', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 700; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${getPrinterStatusPillStyle(p.status)}">`;
             statusOptions.forEach(opt => {
                 statusSelectHtml += `<option value="${opt.val}" ${p.status === opt.val ? 'selected' : ''} style="background:#0f172a; color:white;">${opt.label}</option>`;
             });
