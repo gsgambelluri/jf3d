@@ -7206,136 +7206,168 @@ function deductFilamentForOrder(order) {
     }
 }
 
-// --- DASHBOARD SYNC LOGIC ---
+// --- DASHBOARD SYNC LOGIC (CENTRO DE COMANDO DEL TALLER) ---
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+window.openOrdersWithSummaryExpanded = function () {
+    isPendingSummaryCollapsed = false;
+    activePendingGroupFilter = null;
+    switchModule('orders');
+};
+
+window.openDashboardModelFilter = function (groupKey, groupLabel, orderIdsArr) {
+    currentPendingSummaryGroupMode = 'smart';
+    try { localStorage.setItem('jf3d_pending_summary_mode', 'smart'); } catch (e) { }
+    currentPendingSummaryScope = 'all';
+    try { localStorage.setItem('jf3d_pending_summary_scope', 'all'); } catch (e) { }
+    isPendingSummaryCollapsed = false;
+    activePendingGroupFilter = {
+        key: groupKey,
+        label: groupLabel,
+        orderIds: new Set(Array.isArray(orderIdsArr) ? orderIdsArr : [])
+    };
+    if (currentOrderStatusFilter === 'Entregado' || currentOrderStatusFilter === 'Eliminado') {
+        currentOrderStatusFilter = 'all';
+        document.querySelectorAll('[id^="filter-order-status-"]').forEach(btn => btn.classList.remove('active'));
+        const activeBtn = document.getElementById('filter-order-status-all');
+        if (activeBtn) activeBtn.classList.add('active');
+    }
+    switchModule('orders');
+};
+
+window.openDashboardUrgentOrders = function () {
+    currentOrderStatusFilter = 'all';
+    activePendingGroupFilter = null;
+    document.querySelectorAll('[id^="filter-order-status-"]').forEach(btn => btn.classList.remove('active'));
+    const activeBtn = document.getElementById('filter-order-status-all');
+    if (activeBtn) activeBtn.classList.add('active');
+    const sortSel = document.getElementById('orders-sort-select');
+    if (sortSel) sortSel.value = 'deliveryDate_asc';
+    if (typeof onOrdersSortSelectChange === 'function') {
+        onOrdersSortSelectChange('deliveryDate_asc');
+    } else {
+        currentOrdersSort = 'deliveryDate_asc';
+    }
+    switchModule('orders');
+};
+
+window.openDashboardUnpaidOrders = function () {
+    switchModule('cash');
+    if (typeof setCashOrdersFilter === 'function') {
+        setCashOrdersFilter('unpaid');
+    }
+};
+
+function formatDashDateDMY(raw) {
+    if (!raw) return 'Sin fecha';
+    const clean = String(raw).split('T')[0];
+    const p = clean.split('-');
+    if (p.length === 3) return `${p[2]}/${p[1]}/${p[0].slice(-2)}`;
+    return clean;
+}
+
+function getDeliveryUrgencyInfo(rawDateStr) {
+    if (!rawDateStr) {
+        return { cls: '', badgeText: '📅 Sin fecha', badgeStyle: 'background:rgba(148,163,184,0.14);color:#94a3b8;border:1px solid rgba(148,163,184,0.28);', isUrgent: false, diffDays: 9999 };
+    }
+    const clean = String(rawDateStr).split('T')[0];
+    const parts = clean.split('-');
+    if (parts.length !== 3) {
+        return { cls: '', badgeText: `📅 ${clean}`, badgeStyle: 'background:rgba(148,163,184,0.14);color:#94a3b8;border:1px solid rgba(148,163,184,0.28);', isUrgent: false, diffDays: 9999 };
+    }
+    const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    const dmy = `${parts[2]}/${parts[1]}`;
+
+    if (diffDays < 0) {
+        const late = Math.abs(diffDays);
+        return {
+            cls: 'urgency-overdue',
+            badgeText: `🔴 Vencido (${late}d) • ${dmy}`,
+            badgeStyle: 'background:rgba(239,68,68,0.18);color:#fca5a5;border:1px solid rgba(239,68,68,0.45);',
+            isUrgent: true,
+            diffDays
+        };
+    }
+    if (diffDays === 0) {
+        return {
+            cls: 'urgency-today',
+            badgeText: `🟠 Entrega HOY • ${dmy}`,
+            badgeStyle: 'background:rgba(249,115,22,0.18);color:#fdba74;border:1px solid rgba(249,115,22,0.45);',
+            isUrgent: true,
+            diffDays
+        };
+    }
+    if (diffDays === 1) {
+        return {
+            cls: 'urgency-soon',
+            badgeText: `🟡 Mañana • ${dmy}`,
+            badgeStyle: 'background:rgba(245,158,11,0.16);color:#fcd34d;border:1px solid rgba(245,158,11,0.4);',
+            isUrgent: false,
+            diffDays
+        };
+    }
+    if (diffDays <= 4) {
+        return {
+            cls: 'urgency-soon',
+            badgeText: `⏳ En ${diffDays} días • ${dmy}`,
+            badgeStyle: 'background:rgba(245,158,11,0.12);color:#fde68a;border:1px solid rgba(245,158,11,0.3);',
+            isUrgent: false,
+            diffDays
+        };
+    }
+    return {
+        cls: '',
+        badgeText: `🚚 ${dmy}/${parts[0].slice(-2)}`,
+        badgeStyle: 'background:rgba(56,189,248,0.12);color:#7dd3fc;border:1px solid rgba(56,189,248,0.3);',
+        isUrgent: false,
+        diffDays
+    };
+}
+
 window.updateDashboardData = function () {
+    const now = new Date();
+    const hour = now.getHours();
+
+    // 1. Saludo dinámico según la hora
+    const greetEl = document.getElementById('dashboard-greeting');
+    if (greetEl) {
+        if (hour >= 5 && hour < 12) greetEl.textContent = '¡Buenos días!';
+        else if (hour >= 12 && hour < 20) greetEl.textContent = '¡Buenas tardes!';
+        else greetEl.textContent = '¡Buenas noches!';
+    }
+
+    // 2. Fecha formateada limpia
     const dateHeader = document.getElementById('dashboard-date');
     if (dateHeader) {
-        const now = new Date();
-        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-        dateHeader.textContent = now.toLocaleDateString('es-AR', options);
+        const options = { weekday: 'long', day: 'numeric', month: 'long' };
+        const rawStr = now.toLocaleDateString('es-AR', options);
+        dateHeader.textContent = `JF 3D Studio • ${rawStr.charAt(0).toUpperCase() + rawStr.slice(1)}`;
     }
 
-    let totalRevenue = 0;
-    let activeOrdersCount = 0;
-    let totalFilamentGrams = 0;
-
-    if (appState.orders) {
-        appState.orders.forEach(o => {
-            if (isOrderDeleted(o)) return;
-            const orderPrice = o.finalPrice !== undefined ? o.finalPrice : (o.totalPrice || 0);
-            totalRevenue += orderPrice;
-            if (o.status !== 'Entregado') {
-                activeOrdersCount++;
-            }
+    // 3. Una sola frase discreta de estado (sin números de dinero)
+    const statusLine = document.getElementById('dashboard-status-line');
+    if (statusLine) {
+        const activeOrders = (appState.orders || []).filter(o => !isOrderDeleted(o));
+        const pendingOrders = activeOrders.filter(o => {
+            const st = normalizeActiveOrderStatus(o.status);
+            return st === 'En Cola' || st === 'Terminado';
         });
-    }
 
-    if (appState.inventory) {
-        appState.inventory.forEach(s => {
-            totalFilamentGrams += s.remainingGrams;
-        });
-    }
-
-    const totalFilamentKg = totalFilamentGrams / 1000;
-    const productsCount = appState.products ? appState.products.length : 0;
-
-    const kpiRevenue = document.getElementById('kpi-revenue');
-    if (kpiRevenue) kpiRevenue.textContent = `$ ${totalRevenue.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-    const kpiActive = document.getElementById('kpi-orders-active');
-    if (kpiActive) kpiActive.textContent = activeOrdersCount;
-
-    const kpiFilament = document.getElementById('kpi-filament-stock');
-    if (kpiFilament) kpiFilament.textContent = `${totalFilamentKg.toFixed(2)} kg`;
-
-    const kpiProducts = document.getElementById('kpi-products');
-    if (kpiProducts) kpiProducts.textContent = productsCount;
-
-    const dashTable = document.getElementById('dashboard-orders-table');
-    if (dashTable) {
-        dashTable.innerHTML = '';
-        const activeOrders = (appState.orders || []).filter(o => !isOrderDeleted(o) && o.status !== 'Entregado').slice(0, 5);
-
-        if (activeOrders.length === 0) {
-            dashTable.innerHTML = `
-                <tr>
-                    <td colspan="6" style="text-align:center;color:var(--text-secondary);padding:30px;">
-                        No hay pedidos activos en cola.
-                    </td>
-                </tr>
-            `;
+        if (pendingOrders.length === 0) {
+            statusLine.textContent = '✨ Todo al día — sin pedidos pendientes';
         } else {
-            activeOrders.forEach(o => {
-                const tr = document.createElement('tr');
-
-                let formattedOrderDate = 'Sin fecha';
-                const rawOrderDate = o.orderDate || (o.id && !isNaN(parseInt(o.id.replace('order_', ''))) ? new Date(parseInt(o.id.replace('order_', ''))).toISOString().split('T')[0] : o.date);
-                if (rawOrderDate) {
-                    const p = rawOrderDate.split('-');
-                    if (p.length === 3) formattedOrderDate = `${p[2]}/${p[1]}/${p[0]}`;
-                    else formattedOrderDate = rawOrderDate;
-                }
-
-                let formattedDeliveryDate = 'Sin fecha';
-                const rawDeliveryDate = o.deliveryDate || o.date;
-                if (rawDeliveryDate) {
-                    const p = rawDeliveryDate.split('-');
-                    if (p.length === 3) formattedDeliveryDate = `${p[2]}/${p[1]}/${p[0]}`;
-                    else formattedDeliveryDate = rawDeliveryDate;
-                }
-
-                const priceToCharge = o.finalPrice !== undefined ? o.finalPrice : (o.totalPrice || 0);
-                const quantity = o.quantity || (o.products ? o.products.length : 1);
-                const productsText = Array.isArray(o.products) ? o.products.join(', ') : (o.products || '');
-
-                tr.innerHTML = `
-                    <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">📅 ${formattedOrderDate}</td>
-                    <td><strong>${o.clientName}</strong></td>
-                    <td style="max-width:180px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${productsText}">
-                        <span class="badge" style="background:rgba(255,255,255,0.06); font-weight:700; margin-right:4px;">${quantity}x</span> ${productsText}
-                    </td>
-                    <td style="text-align: right; white-space:nowrap;">
-                        <strong style="color:var(--success); font-size:13px;">$ ${priceToCharge.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-                    </td>
-                    <td><span class="badge ${getPrintBadgeClass(o.status)}">${o.status}</span></td>
-                    <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">🚚 ${formattedDeliveryDate}</td>
-                `;
-                dashTable.appendChild(tr);
-            });
-        }
-    }
-
-    const dashFilList = document.getElementById('dashboard-filament-list');
-    if (dashFilList) {
-        dashFilList.innerHTML = '';
-
-        if (!appState.inventory || appState.inventory.length === 0) {
-            dashFilList.innerHTML = `
-                <div style="text-align:center;color:var(--text-secondary);padding:30px;">
-                    No hay insumos registrados en el sistema.
-                </div>
-            `;
-        } else {
-            appState.inventory.slice(0, 4).forEach(spool => {
-                const percentage = Math.max(0, Math.min(100, (spool.remainingGrams / spool.weightGrams) * 100));
-
-                let progressColor = 'var(--success)';
-                if (percentage < 20) progressColor = '#ef4444';
-                else if (percentage < 50) progressColor = '#f59e0b';
-
-                const div = document.createElement('div');
-                div.className = 'spool-row';
-                div.innerHTML = `
-                    <div class="spool-row-info">
-                        <span class="spool-title">${spool.brand} ${spool.material} (${spool.color})</span>
-                        <span class="spool-qty">${spool.remainingGrams.toFixed(0)}g / ${spool.weightGrams}g</span>
-                    </div>
-                    <div class="spool-gauge-container">
-                        <div class="spool-gauge-bar" style="width: ${percentage}%; background-color: ${progressColor};"></div>
-                    </div>
-                `;
-                dashFilList.appendChild(div);
-            });
+            const label = pendingOrders.length === 1 ? 'pedido activo' : 'pedidos activos';
+            statusLine.textContent = `📦 Tenés ${pendingOrders.length} ${label}`;
         }
     }
 };
@@ -7816,6 +7848,7 @@ window.updatePrinterStatus = function (id, newStatus) {
     }
     saveStateToStorage();
     renderPrintersModule();
+    updateDashboardData();
     showToast(`🖨️ ${p.brand} ${p.model}: estado actualizado a "${newStatus}".`);
 };
 
@@ -7969,6 +8002,7 @@ window.savePrinterModal = function () {
 
     saveStateToStorage();
     renderPrintersModule();
+    updateDashboardData();
     closePrinterModal();
 };
 
@@ -7980,6 +8014,7 @@ window.deletePrinter = function (id) {
     appState.printers = printers.filter(x => x.id !== id);
     saveStateToStorage();
     renderPrintersModule();
+    updateDashboardData();
     showToast('Impresora eliminada.');
 };
 
@@ -8042,6 +8077,7 @@ window.confirmPrinterInstallmentPayment = function () {
     saveStateToStorage();
     renderPrintersModule();
     if (typeof renderCashModule === 'function') renderCashModule();
+    updateDashboardData();
     closePrinterInstallmentModal();
     showToast(`✅ Cuota ${nextPaid}/${totalInst} de ${p.brand} ${p.model} registrada.${addToCash && payAmount > 0 ? ' (Cargada en Caja)' : ''}`);
 };
@@ -8056,6 +8092,7 @@ window.undoPrinterInstallmentPayment = function (id) {
     p.installmentsPaid = cur - 1;
     saveStateToStorage();
     renderPrintersModule();
+    updateDashboardData();
     showToast(`↩️ Cuotas pagas de ${p.brand} ${p.model}: ${p.installmentsPaid}/${p.installmentsTotal}.`);
 };
 

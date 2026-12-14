@@ -10,7 +10,7 @@
     <title>JF 3D STUDIO - Sistema Integrado de Gestión</title>
     <link rel="icon" type="image/jpeg" href="logo.jpg">
     <link rel="apple-touch-icon" href="logo.jpg">
-    <link rel="stylesheet" href="styles.css?v=2.2">
+    <link rel="stylesheet" href="styles.css?v=2.6">
 </head>
 
 <body>
@@ -140,114 +140,41 @@
         <!-- --- WORKSPACE / SYSTEM MODULES PANELS --- -->
         <main class="system-content">
 
-            <!-- MODULE 1: DASHBOARD OVERVIEW -->
+            <!-- MODULE 1: DASHBOARD OVERVIEW — OPCIÓN A: PORTADA LIMPIA -->
             <section class="module-view active" id="view-dashboard">
-                <div class="module-header">
-                    <h2>Panel de Control - JF 3D Studio</h2>
-                    <span class="header-date" id="dashboard-date">Cargando fecha...</span>
-                </div>
-
-                <!-- KPI cards grid -->
-                <div class="kpi-grid">
-                    <div class="kpi-card">
-                        <div class="kpi-icon accent-blue">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round"
-                                    d="M12 6v12m-3-2.818l.251.11a3.371 3.371 0 003.498 0l.251-.11a3.371 3.371 0 000-6.364l-.251-.11a3.371 3.371 0 00-3.498 0l-.251.11A3.37 3.37 0 009 13.182z" />
-                            </svg>
+                <div class="dash-welcome-shell">
+                    <div class="dash-welcome-brand">
+                        <div class="dash-welcome-logo-wrap">
+                            <img src="logo.jpg" alt="JF 3D Studio" class="dash-welcome-logo">
                         </div>
-                        <div class="kpi-details">
-                            <span class="kpi-title">Ingresos Totales</span>
-                            <h3 class="kpi-value" id="kpi-revenue">$ 0.00</h3>
-                        </div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-icon accent-indigo">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round"
-                                    d="M9.813 15.904L9 21l8.982-8.982m-9 0L18 3.018m-9 9l9 9m-9-9l9-9" />
-                            </svg>
-                        </div>
-                        <div class="kpi-details">
-                            <span class="kpi-title">Pedidos Activos</span>
-                            <h3 class="kpi-value" id="kpi-orders-active">0</h3>
-                        </div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-icon accent-emerald">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round"
-                                    d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4" />
-                            </svg>
-                        </div>
-                        <div class="kpi-details">
-                            <span class="kpi-title">Stock de Filamento</span>
-                            <h3 class="kpi-value" id="kpi-filament-stock">0 kg</h3>
-                        </div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-icon accent-purple">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round"
-                                    d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18" />
-                            </svg>
-                        </div>
-                        <div class="kpi-details">
-                            <span class="kpi-title">Productos en Catálogo</span>
-                            <h3 class="kpi-value" id="kpi-products">0</h3>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="dashboard-sections-grid">
-                    <!-- Left Section: Active Print Orders Table -->
-                    <div class="section-card">
-                        <div class="section-card-header">
-                            <h3>Monitoreo de Pedidos en Cola</h3>
-                            <button type="button" class="btn btn-secondary btn-small"
-                                onclick="switchModule('orders')">Ver todos</button>
-                        </div>
-                        <div class="mobile-table-hint">
-                            <span>↔️ Desliza la tabla para ver todos los pedidos</span>
-                        </div>
-                        <div class="table-container">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Fecha Pedido</th>
-                                        <th>Cliente</th>
-                                        <th>Detalles del Pedido</th>
-                                        <th style="text-align: right;">Valor a Cobrar</th>
-                                        <th>Estado Impresión</th>
-                                        <th>Entrega</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="dashboard-orders-table">
-                                    <tr>
-                                        <td colspan="6"
-                                            style="text-align:center;color:var(--text-secondary);padding:30px;">Cargando
-                                            pedidos...</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                        <h2 class="dash-welcome-greeting" id="dashboard-greeting">¡Hola!</h2>
+                        <p class="dash-welcome-date" id="dashboard-date">Cargando fecha...</p>
+                        <button type="button" class="dash-welcome-status-pill" id="dashboard-status-line"
+                            onclick="switchModule('orders')" title="Ir a Pedidos">
+                            Cargando estado...
+                        </button>
                     </div>
 
-                    <!-- Right Section: Filament Levels and shortcuts -->
-                    <div class="section-card">
-                        <div class="section-card-header">
-                            <h3>Nivel de Insumos</h3>
-                            <button type="button" class="btn btn-secondary btn-small"
-                                onclick="switchModule('inventory')">Gestionar</button>
-                        </div>
-                        <div class="inventory-status-list" id="dashboard-filament-list">
-                            <div style="text-align:center;color:var(--text-secondary);padding:30px;">Cargando stock de
-                                filamento...</div>
-                        </div>
+                    <div class="dash-welcome-actions">
+                        <button type="button" class="dash-welcome-btn dash-welcome-btn-primary" onclick="openNewOrderModal()">
+                            <span class="dash-welcome-btn-icon">➕</span>
+                            <span class="dash-welcome-btn-label">Nuevo Pedido</span>
+                        </button>
+
+                        <button type="button" class="dash-welcome-btn" onclick="switchModule('orders')">
+                            <span class="dash-welcome-btn-icon">📦</span>
+                            <span class="dash-welcome-btn-label">Ver Pedidos</span>
+                        </button>
+
+                        <button type="button" class="dash-welcome-btn" onclick="switchModule('cash')">
+                            <span class="dash-welcome-btn-icon">💰</span>
+                            <span class="dash-welcome-btn-label">Caja</span>
+                        </button>
+
+                        <button type="button" class="dash-welcome-btn" onclick="switchModule('printers')">
+                            <span class="dash-welcome-btn-icon">🖨️</span>
+                            <span class="dash-welcome-btn-label">Impresoras</span>
+                        </button>
                     </div>
                 </div>
             </section>
@@ -2867,7 +2794,7 @@
     <!-- --- EXTERNAL MAMMOTH LIBRARIES & CORE SCRIPTS --- -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=5.1"></script>
+    <script src="app.js?v=5.4"></script>
     <script>
         // Smooth reveal controls for catalog creator specifically
         const fileObserver = new MutationObserver(() => {
