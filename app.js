@@ -9,6 +9,7 @@ let appState = {
     internalProducts: [], // New state storage for cost calculator items (Internal Catalog)
     cashMovements: [], // array of { id, type: 'expense'|'income', date, category, description, amount }
     orderFinancialMeta: {}, // map of orderId -> { depositAmount, customProductionCost, deleted, previousStatus }
+    printers: [], // array of { id, brand, model, status, nozzle, buildVolume, arrivalLabel, hoursUsed, maintIntervalHours, lastMaintHours, paymentType, totalCost, installmentsTotal, installmentsPaid, installmentAmount, notes, maintenanceLogs: [] }
     whatsappSettings: {
         notifyOnNewOrder: true,
         notifyOnNewCost: true,
@@ -124,30 +125,8 @@ const DEFAULT_SUPABASE_URL = 'https://uhwadjswtcdarhidvqxr.supabase.co';
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_miv4XL14Dlnc54TO_8ebiQ_4WeAVDzq';
 let supabaseClient = null;
 
-// --- USER AUTHENTICATION & LOGIN LOGIC ---
-let currentAuthUser = null;
-let currentAuthTab = 'login';
-const MASTER_WORKSHOP_PIN = '1234'; // Clave maestra de taller offline
-
-window.lockApp = function () {
-    const appCont = document.getElementById('app-container');
-    const loginScreen = document.getElementById('login-screen');
-    if (appCont) appCont.classList.add('auth-locked');
-    if (loginScreen) loginScreen.classList.remove('hidden');
-
-    const authEmail = document.getElementById('auth-email');
-    const authPass = document.getElementById('auth-password');
-    const authPassConfirm = document.getElementById('auth-password-confirm');
-    if (authEmail) authEmail.disabled = false;
-    if (authPass) {
-        authPass.disabled = false;
-        authPass.type = 'password';
-    }
-    if (authPassConfirm) {
-        authPassConfirm.disabled = false;
-        authPassConfirm.type = 'password';
-    }
-};
+// --- DIRECT ACCESS (LOGIN REMOVED) ---
+let currentAuthUser = { email: 'JF 3D Studio', isDirectAccess: true };
 
 function clearAutofilledSearchInputs() {
     const searchIds = ['orders-search-input', 'dreq-search', 'internal-catalog-search', 'order-product-search', 'cash-orders-search'];
@@ -172,245 +151,27 @@ function clearAutofilledSearchInputs() {
 
 window.unlockApp = function () {
     const appCont = document.getElementById('app-container');
-    const loginScreen = document.getElementById('login-screen');
     if (appCont) appCont.classList.remove('auth-locked');
-    if (loginScreen) loginScreen.classList.add('hidden');
-
-    // Neutralizar inputs de login ocultos para que el gestor de contraseñas del navegador
-    // no sugiera el correo guardado al hacer clic en los buscadores de la app
-    const authEmail = document.getElementById('auth-email');
-    const authPass = document.getElementById('auth-password');
-    const authPassConfirm = document.getElementById('auth-password-confirm');
-    if (authEmail) {
-        authEmail.value = '';
-        authEmail.disabled = true;
-    }
-    if (authPass) {
-        authPass.value = '';
-        authPass.type = 'hidden';
-        authPass.disabled = true;
-    }
-    if (authPassConfirm) {
-        authPassConfirm.value = '';
-        authPassConfirm.type = 'hidden';
-        authPassConfirm.disabled = true;
-    }
-
     clearAutofilledSearchInputs();
     setTimeout(clearAutofilledSearchInputs, 150);
-    setTimeout(clearAutofilledSearchInputs, 600);
+};
+
+window.lockApp = function () {
+    // Login desactivado: la aplicación permanece siempre abierta
+    unlockApp();
 };
 
 window.setUserSession = function (user) {
-    currentAuthUser = user;
-    const emailDisp = document.getElementById('user-email-display');
-    const avatar = document.getElementById('user-avatar');
-
-    const email = user?.email || 'Administrador';
-    if (emailDisp) emailDisp.textContent = email;
-
-    if (avatar) {
-        if (email && email.includes('@')) {
-            const initial = email.substring(0, 2).toUpperCase();
-            avatar.textContent = initial;
-        } else {
-            avatar.textContent = 'JF';
-        }
-    }
+    currentAuthUser = user || { email: 'JF 3D Studio', isDirectAccess: true };
 };
 
 window.initAuth = async function () {
-    // 1. Check if offline master session is stored
-    if (localStorage.getItem('jf3d_offline_session') === 'true') {
-        setUserSession({ email: 'taller@jf3d.local', isOffline: true });
-        unlockApp();
-        return;
-    }
-
-    // 2. If Supabase is available, check active session
-    if (supabaseClient && supabaseClient.auth) {
-        try {
-            const { data: { session } } = await supabaseClient.auth.getSession();
-            if (session && session.user) {
-                setUserSession(session.user);
-                unlockApp();
-                return;
-            }
-        } catch (e) {
-            console.warn('Error checking Supabase session:', e);
-        }
-    }
-
-    // 3. Default: Locked
-    lockApp();
-};
-
-window.switchAuthTab = function (tab) {
-    currentAuthTab = tab;
-    const btnLogin = document.getElementById('tab-auth-login');
-    const btnRegister = document.getElementById('tab-auth-register');
-    const confirmBox = document.getElementById('register-password-confirm-box');
-    const submitBtn = document.getElementById('btn-auth-submit');
-    const alertBox = document.getElementById('auth-alert');
-    if (alertBox) alertBox.style.display = 'none';
-
-    if (tab === 'login') {
-        if (btnLogin) btnLogin.classList.add('active');
-        if (btnRegister) btnRegister.classList.remove('active');
-        if (confirmBox) confirmBox.style.display = 'none';
-        if (submitBtn) submitBtn.textContent = 'Ingresar al Sistema';
-    } else {
-        if (btnRegister) btnRegister.classList.add('active');
-        if (btnLogin) btnLogin.classList.remove('active');
-        if (confirmBox) confirmBox.style.display = 'block';
-        if (submitBtn) submitBtn.textContent = 'Crear Cuenta y Entrar';
-    }
-};
-
-window.togglePasswordVisibility = function (inputId) {
-    const input = document.getElementById(inputId);
-    if (!input) return;
-    input.type = input.type === 'password' ? 'text' : 'password';
-};
-
-window.showAuthAlert = function (msg, isSuccess = false) {
-    const alertBox = document.getElementById('auth-alert');
-    if (!alertBox) return;
-    alertBox.className = 'auth-alert ' + (isSuccess ? 'success' : 'error');
-    alertBox.textContent = msg;
-    alertBox.style.display = 'flex';
-};
-
-window.handleAuthSubmit = async function (event) {
-    if (event) event.preventDefault();
-    const email = document.getElementById('auth-email')?.value.trim();
-    const password = document.getElementById('auth-password')?.value;
-    const confirmPassword = document.getElementById('auth-password-confirm')?.value;
-    const submitBtn = document.getElementById('btn-auth-submit');
-
-    if (!email || !password) {
-        showAuthAlert('Por favor completa todos los campos.');
-        return;
-    }
-
-    if (password.length < 6) {
-        showAuthAlert('La contraseña debe tener al menos 6 caracteres.');
-        return;
-    }
-
-    if (currentAuthTab === 'register' && password !== confirmPassword) {
-        showAuthAlert('Las contraseñas ingresadas no coinciden.');
-        return;
-    }
-
-    const originalBtnText = submitBtn ? submitBtn.textContent : '';
-    if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Procesando...';
-    }
-
-    try {
-        if (currentAuthTab === 'login') {
-            // Attempt Supabase Login
-            if (supabaseClient && supabaseClient.auth) {
-                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-                if (error) {
-                    // If network failed (e.g., Supabase project paused) and user entered master pin, allow offline login
-                    if ((error.message.includes('Failed to fetch') || error.message.includes('NetworkError') || error.message.includes('fetch')) && (password === MASTER_WORKSHOP_PIN || password === 'admin' || password === 'jf3d')) {
-                        localStorage.setItem('jf3d_offline_session', 'true');
-                        setUserSession({ email: email || 'taller@jf3d.local', isOffline: true });
-                        unlockApp();
-                        showToast('Ingresaste en modo taller local (Supabase en pausa o sin conexión)');
-                        return;
-                    }
-
-                    if (error.message.includes('Invalid login credentials')) {
-                        showAuthAlert('Correo o contraseña incorrectos. Si aún no te registraste, selecciona la pestaña "Registrarse".');
-                    } else if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError') || error.message.includes('fetch')) {
-                        showAuthAlert('No se pudo conectar con Supabase (el proyecto suele pausarse por inactividad en el plan gratuito). Puedes reactivarlo en supabase.com o ingresar abajo con la "Clave Maestra del Taller" (1234).');
-                    } else {
-                        showAuthAlert(`Error: ${error.message}`);
-                    }
-                    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = originalBtnText; }
-                    return;
-                }
-
-                setUserSession(data.user);
-                unlockApp();
-                showToast(`¡Bienvenido/a, ${data.user.email}!`);
-            } else {
-                // Offline fallback login check
-                if (password === MASTER_WORKSHOP_PIN || password === 'admin' || password === 'jf3d') {
-                    localStorage.setItem('jf3d_offline_session', 'true');
-                    setUserSession({ email: email || 'taller@jf3d.local', isOffline: true });
-                    unlockApp();
-                    showToast('Ingresaste en modo taller local');
-                } else {
-                    showAuthAlert('Sin conexión a Supabase. Ingresa la clave maestra del taller (1234).');
-                }
-            }
-        } else {
-            // Register new account with Supabase
-            if (supabaseClient && supabaseClient.auth) {
-                const { data, error } = await supabaseClient.auth.signUp({ email, password });
-                if (error) {
-                    showAuthAlert(`Error al registrar: ${error.message}`);
-                    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = originalBtnText; }
-                    return;
-                }
-
-                if (data.session && data.user) {
-                    setUserSession(data.user);
-                    unlockApp();
-                    showToast('¡Cuenta creada y sesión iniciada!');
-                } else {
-                    showAuthAlert('¡Cuenta creada exitosamente! Ya puedes iniciar sesión con tu correo y contraseña.', true);
-                    switchAuthTab('login');
-                }
-            } else {
-                showAuthAlert('Para registrar una cuenta nueva en la nube, la base de datos debe estar conectada.');
-            }
-        }
-    } catch (err) {
-        console.error('Auth error:', err);
-        showAuthAlert('Ocurrió un error inesperado al procesar la autenticación.');
-    } finally {
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = originalBtnText;
-        }
-    }
-};
-
-window.handleQuickStudioAccess = function () {
-    const pin = prompt('Ingresa la Clave Maestra del Taller para acceso rápido offline:', '');
-    if (!pin) return;
-
-    if (pin.trim() === MASTER_WORKSHOP_PIN || pin.trim() === 'jf3d' || pin.trim() === 'admin') {
-        localStorage.setItem('jf3d_offline_session', 'true');
-        setUserSession({ email: 'taller@jf3d.local', isOffline: true });
-        unlockApp();
-        showToast('Acceso maestro concedido');
-    } else {
-        alert('Clave maestra incorrecta.');
-    }
+    // Acceso directo sin pantalla de login
+    unlockApp();
 };
 
 window.logoutUser = async function () {
-    if (!confirm('¿Deseas cerrar la sesión actual de JF 3D Studio?')) return;
-
-    try {
-        if (supabaseClient && supabaseClient.auth) {
-            await supabaseClient.auth.signOut();
-        }
-    } catch (e) {
-        console.warn('Error on Supabase signOut:', e);
-    }
-
-    localStorage.removeItem('jf3d_offline_session');
-    currentAuthUser = null;
-    lockApp();
-    showToast('Sesión cerrada.');
+    // Sin login activo
 };
 
 window.initSupabase = async function () {
@@ -444,22 +205,7 @@ window.initSupabase = async function () {
     try {
         supabaseClient = window.supabase.createClient(url, key);
 
-        // Listen for auth state changes from Supabase
-        if (supabaseClient.auth) {
-            supabaseClient.auth.onAuthStateChange((event, session) => {
-                if (event === 'SIGNED_IN' && session?.user) {
-                    setUserSession(session.user);
-                    unlockApp();
-                } else if (event === 'SIGNED_OUT') {
-                    currentAuthUser = null;
-                    if (localStorage.getItem('jf3d_offline_session') !== 'true') {
-                        lockApp();
-                    }
-                }
-            });
-        }
-
-        // Check authentication state
+        // Acceso directo sin requerir sesión de login
         await initAuth();
 
         const { data, error } = await supabaseClient.from('inventory').select('id').limit(1);
@@ -585,13 +331,14 @@ window.syncFromCloud = async function () {
             if (cloudOrders && cloudOrders.length > 0) {
                 appState.orders = cloudOrders.map(r => {
                     const rawItems = Array.isArray(r.products) && r.products.length > 0 && typeof r.products[0] === 'object' ? r.products : [];
-                    const customOptItems = rawItems.filter(it => it && it.isCustomOptional);
-                    const regularItems = rawItems.filter(it => it && !it.isCustomOptional);
-                    const extractedCustomProduct = customOptItems.map(it => it.title).filter(Boolean).join(', ');
+                    const noteItems = rawItems.filter(it => it && (it.isCustomOptional || it.isPersonalization) && !it.isExtraCost);
+                    const extraItem = rawItems.find(it => it && it.isExtraCost);
+                    const regularItems = rawItems.filter(it => it && !it.isCustomOptional && !it.isPersonalization && !it.isExtraCost);
+                    const extractedPersonalization = noteItems.map(it => it.title).filter(Boolean).join(' • ');
 
                     const productsList = Array.isArray(r.products)
                         ? r.products
-                            .filter(p => !(typeof p === 'object' && p !== null && p.isCustomOptional))
+                            .filter(p => !(typeof p === 'object' && p !== null && (p.isCustomOptional || p.isPersonalization || p.isExtraCost)))
                             .map(p => typeof p === 'object' && p !== null ? `${p.quantity > 1 ? p.quantity + 'x ' : ''}${p.title}` : p)
                         : [];
                     const qty = parseFloat(r.quantity) || (regularItems.reduce((acc, it) => acc + (it.quantity || 1), 0)) || (productsList.length || 1);
@@ -612,7 +359,13 @@ window.syncFromCloud = async function () {
                         totalPrice: finalP,
                         products: productsList,
                         items: rawItems,
-                        customProduct: extractedCustomProduct || '',
+                        customProduct: extractedPersonalization || '',
+                        personalization: extractedPersonalization || '',
+                        extraCostDesc: extraItem?.title || '',
+                        extraCostAmount: Number(extraItem?.amount || 0),
+                        extraCostMode: extraItem?.mode || 'total',
+                        extraCostTotal: Number(extraItem?.total || 0),
+                        extraCostAddToPrice: extraItem ? (extraItem.addToPrice !== false) : true,
                         status: r.status,
                         payment: r.payment,
                         filamentDeducted: !!r.filament_deducted
@@ -677,6 +430,9 @@ window.syncFromCloud = async function () {
                     if (s.key === 'cashMovements' && Array.isArray(s.value)) {
                         appState.cashMovements = s.value;
                     }
+                    if (s.key === 'printers' && Array.isArray(s.value)) {
+                        appState.printers = s.value;
+                    }
                     if (s.key === 'orderFinancialMeta' && s.value && typeof s.value === 'object') {
                         appState.orderFinancialMeta = s.value;
                     }
@@ -699,6 +455,14 @@ window.syncFromCloud = async function () {
                         if (meta.deleted !== undefined) o.deleted = meta.deleted;
                         if (meta.previousStatus !== undefined) o.previousStatus = meta.previousStatus;
                         if (meta.customProduct && !o.customProduct) o.customProduct = meta.customProduct;
+                        if (meta.personalization && !o.personalization) o.personalization = meta.personalization;
+                        if (meta.extraCostTotal !== undefined && !o.extraCostTotal) {
+                            o.extraCostDesc = meta.extraCostDesc || '';
+                            o.extraCostAmount = Number(meta.extraCostAmount || 0);
+                            o.extraCostMode = meta.extraCostMode || 'total';
+                            o.extraCostTotal = Number(meta.extraCostTotal || 0);
+                            o.extraCostAddToPrice = meta.extraCostAddToPrice !== false;
+                        }
                     }
                 });
             }
@@ -711,6 +475,7 @@ window.syncFromCloud = async function () {
             renderInventoryGrid();
             renderOrdersTable();
             if (typeof renderCashModule === 'function') renderCashModule();
+            if (typeof renderPrintersModule === 'function') renderPrintersModule();
             renderDesignRequests();
             renderInternalProductTable();
             renderProductCardsInEditor();
@@ -923,6 +688,13 @@ window.pushSettingsToCloud = async function () {
             await supabaseClient.from('app_settings').upsert({
                 key: 'orderFinancialMeta',
                 value: appState.orderFinancialMeta,
+                updated_at: new Date().toISOString()
+            });
+        }
+        if (Array.isArray(appState.printers) && appState.printers.length > 0) {
+            await supabaseClient.from('app_settings').upsert({
+                key: 'printers',
+                value: appState.printers,
                 updated_at: new Date().toISOString()
             });
         }
@@ -1747,8 +1519,8 @@ function findOrderProductImage(order) {
 
 function buildOrderWhatsAppMessage(order) {
     const productsList = Array.isArray(order.products) ? order.products.join(', ') : (order.products || 'Sin especificar');
-    const customText = typeof getOrderCustomProductText === 'function' ? getOrderCustomProductText(order) : (order.customProduct || '');
-    const showCustomLine = customText && !productsList.toLowerCase().includes(customText.toLowerCase());
+    const persText = typeof getOrderPersonalizationText === 'function' ? getOrderPersonalizationText(order) : (order.personalization || order.customProduct || '');
+    const showPersLine = persText && !productsList.toLowerCase().includes(persText.toLowerCase());
     const qty = Number(order.quantity || 1);
     const finalPrice = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
     const orderDateStr = formatDateDisplay(order.orderDate || order.date);
@@ -1759,7 +1531,7 @@ function buildOrderWhatsAppMessage(order) {
         `━━━━━━━━━━━━━━━━━━`,
         `👤 *Cliente:* ${order.clientName}`,
         `📋 *Productos:* ${productsList}`,
-        showCustomLine ? `📝 *Personalizado / Opcional:* ${customText}` : null,
+        showPersLine ? `🎨 *Personalización / Detalles:* ${persText}` : null,
         `🔢 *Cantidad Total:* ${qty} u.`,
         `💰 *Valor a Cobrar:* $ ${finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
         `💳 *Estado Pago:* ${order.payment || 'Pendiente'}`,
@@ -3037,7 +2809,8 @@ window.switchModule = function (moduleName) {
             'design-requests': '🎨 Diseños y Costos',
             'catalog': '📖 Catálogo',
             'calculator': '🧮 Calculadora',
-            'inventory': '🧵 Insumos'
+            'inventory': '🧵 Insumos',
+            'printers': '🖨️ Impresoras'
         };
         mobileSectionBadge.textContent = sectionLabels[moduleName] || moduleName;
     }
@@ -3072,6 +2845,8 @@ window.switchModule = function (moduleName) {
         renderInternalProductTable();
     } else if (moduleName === 'inventory') {
         renderInventoryGrid();
+    } else if (moduleName === 'printers') {
+        if (typeof renderPrintersModule === 'function') renderPrintersModule();
     }
 };
 
@@ -4202,6 +3977,9 @@ window.openNewOrderModal = function () {
     const customProdInput = document.getElementById('order-custom-product');
     if (customProdInput) customProdInput.value = '';
 
+    const persInput = document.getElementById('order-personalization');
+    if (persInput) persInput.value = '';
+
     const totalQtyInput = document.getElementById('order-total-quantity');
     if (totalQtyInput) totalQtyInput.value = 1;
 
@@ -4224,6 +4002,17 @@ window.openNewOrderModal = function () {
     }
     const depositBox = document.getElementById('order-deposit-box');
     if (depositBox) depositBox.style.display = 'none';
+
+    const extraDescEl = document.getElementById('order-extra-cost-desc');
+    if (extraDescEl) extraDescEl.value = '';
+    const extraAmtEl = document.getElementById('order-extra-cost-amount');
+    if (extraAmtEl) extraAmtEl.value = '0';
+    const extraModeEl = document.getElementById('order-extra-cost-mode');
+    if (extraModeEl) extraModeEl.value = 'total';
+    const extraAddEl = document.getElementById('order-extra-cost-add-price');
+    if (extraAddEl) extraAddEl.checked = true;
+    const extraBadgeEl = document.getElementById('order-extra-cost-total-badge');
+    if (extraBadgeEl) extraBadgeEl.textContent = 'Total extra: $ 0,00';
 
     const productListBox = document.getElementById('order-product-list');
     if (productListBox) {
@@ -4295,8 +4084,9 @@ window.renderSelectedOrderProductsSummary = function () {
     });
 
     const customText = (document.getElementById('order-custom-product')?.value || '').trim();
+    const persText = (document.getElementById('order-personalization')?.value || '').trim();
 
-    if (selectedEntries.length === 0 && !customText) {
+    if (selectedEntries.length === 0 && !customText && !persText) {
         summaryEl.style.display = 'none';
         summaryEl.innerHTML = '';
         return;
@@ -4330,18 +4120,29 @@ window.renderSelectedOrderProductsSummary = function () {
 
     const customHtml = customText
         ? `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 9px; background:rgba(56,189,248,0.1); border:1px dashed rgba(56,189,248,0.4); border-radius:6px;">
+                <div style="min-width:0; flex:1; font-size:12px; color:#bae6fd;">
+                    <strong>➕ Modelo Personalizado:</strong> ${customText}
+                </div>
+                <button type="button" class="btn btn-secondary btn-small" onclick="const inp=document.getElementById('order-custom-product'); if(inp){inp.value=''; onCustomProductInput();}" style="width:auto; padding:2px 7px; font-size:11px; color:#f87171; border-color:rgba(239,68,68,0.3);" title="Borrar producto personalizado">✕</button>
+            </div>
+        `
+        : '';
+
+    const persHtml = persText
+        ? `
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 9px; background:rgba(168,85,247,0.12); border:1px dashed rgba(192,132,252,0.45); border-radius:6px;">
                 <div style="min-width:0; flex:1; font-size:12px; color:#e9d5ff;">
-                    <strong>📝 Personalizado / Opcional:</strong> ${customText}
+                    <strong>🎨 Personalización / Detalles:</strong> ${persText}
                 </div>
-                <button type="button" class="btn btn-secondary btn-small" onclick="const inp=document.getElementById('order-custom-product'); if(inp){inp.value=''; onCustomProductInput();}" style="width:auto; padding:2px 7px; font-size:11px; color:#f87171; border-color:rgba(239,68,68,0.3);" title="Borrar detalle opcional">✕</button>
+                <button type="button" class="btn btn-secondary btn-small" onclick="const inp=document.getElementById('order-personalization'); if(inp){inp.value=''; renderSelectedOrderProductsSummary();}" style="width:auto; padding:2px 7px; font-size:11px; color:#f87171; border-color:rgba(239,68,68,0.3);" title="Borrar personalización">✕</button>
             </div>
         `
         : '';
 
     const headerLabel = selectedEntries.length > 0
         ? `✅ Productos Seleccionados (${selectedEntries.length} ${selectedEntries.length === 1 ? 'producto' : 'productos'} • ${totalUnits} u.)`
-        : `📝 Detalle / Producto Personalizado`;
+        : (customText ? `➕ Producto Personalizado` : `🎨 Personalización / Detalles`);
 
     summaryEl.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
@@ -4350,6 +4151,7 @@ window.renderSelectedOrderProductsSummary = function () {
         <div style="display:flex; flex-direction:column; gap:6px;">
             ${rowsHtml}
             ${customHtml}
+            ${persHtml}
         </div>
     `;
     summaryEl.style.display = 'block';
@@ -4381,22 +4183,100 @@ window.adjustSelectedOrderProductQty = function (title, delta) {
     recalculateOrderTotals();
 };
 
-function getOrderCustomProductText(order) {
+function getOrderPersonalizationText(order) {
     if (!order) return '';
-    if (order.customProduct && String(order.customProduct).trim()) {
-        return String(order.customProduct).trim();
+    if (order.personalization && String(order.personalization).trim()) {
+        return String(order.personalization).trim();
     }
     if (Array.isArray(order.items)) {
         const optParts = order.items
-            .filter(it => it && it.isCustomOptional && it.title)
+            .filter(it => it && (it.isPersonalization || it.isCustomOptional) && it.title)
             .map(it => String(it.title).trim())
             .filter(Boolean);
-        if (optParts.length > 0) return optParts.join(', ');
+        if (optParts.length > 0) return optParts.join(' • ');
+    }
+    if (appState.orderFinancialMeta && appState.orderFinancialMeta[order.id]?.personalization) {
+        return String(appState.orderFinancialMeta[order.id].personalization).trim();
+    }
+    // Legacy compatibility: if customProduct was stored alongside catalog products
+    if (order.customProduct && String(order.customProduct).trim()) {
+        const productsStr = Array.isArray(order.products) ? order.products.join(' ').toLowerCase() : '';
+        if (!productsStr.includes(String(order.customProduct).trim().toLowerCase())) {
+            return String(order.customProduct).trim();
+        }
     }
     if (appState.orderFinancialMeta && appState.orderFinancialMeta[order.id]?.customProduct) {
-        return String(appState.orderFinancialMeta[order.id].customProduct).trim();
+        const metaCustom = String(appState.orderFinancialMeta[order.id].customProduct).trim();
+        const productsStr = Array.isArray(order.products) ? order.products.join(' ').toLowerCase() : '';
+        if (metaCustom && !productsStr.includes(metaCustom.toLowerCase())) {
+            return metaCustom;
+        }
     }
     return '';
+}
+
+function getOrderExtraCostInfo(order) {
+    if (!order) return { desc: '', amount: 0, mode: 'total', total: 0, addToPrice: true };
+
+    const meta = (appState.orderFinancialMeta && appState.orderFinancialMeta[order.id]) || {};
+    const extraItem = Array.isArray(order.items) ? order.items.find(it => it && it.isExtraCost) : null;
+
+    const desc = String(order.extraCostDesc || extraItem?.title || meta.extraCostDesc || '').trim();
+    const mode = order.extraCostMode || extraItem?.mode || meta.extraCostMode || 'total';
+    const amount = Math.max(0, Number(order.extraCostAmount ?? extraItem?.amount ?? meta.extraCostAmount ?? 0) || 0);
+    const qty = Math.max(1, Number(order.quantity || 1));
+    const computedTotal = mode === 'per_unit' ? (amount * qty) : amount;
+    const storedTotal = Number(order.extraCostTotal ?? extraItem?.total ?? meta.extraCostTotal ?? 0) || 0;
+    const total = storedTotal > 0 ? storedTotal : computedTotal;
+    const addToPrice = order.extraCostAddToPrice !== undefined
+        ? !!order.extraCostAddToPrice
+        : (extraItem ? extraItem.addToPrice !== false : (meta.extraCostAddToPrice !== undefined ? !!meta.extraCostAddToPrice : true));
+
+    return {
+        desc,
+        amount: Number(amount.toFixed(2)),
+        mode,
+        total: Number(Math.max(0, total).toFixed(2)),
+        addToPrice
+    };
+}
+
+function readCurrentModalExtraCost(overrideQty) {
+    const desc = (document.getElementById('order-extra-cost-desc')?.value || '').trim();
+    const amount = Math.max(0, parseFloat(document.getElementById('order-extra-cost-amount')?.value || 0) || 0);
+    const mode = document.getElementById('order-extra-cost-mode')?.value === 'per_unit' ? 'per_unit' : 'total';
+    const addToPrice = document.getElementById('order-extra-cost-add-price')?.checked !== false;
+    const qty = Math.max(1, parseInt(overrideQty !== undefined ? overrideQty : (document.getElementById('order-total-quantity')?.value || 1), 10) || 1);
+    const total = Number((mode === 'per_unit' ? amount * qty : amount).toFixed(2));
+
+    const badgeEl = document.getElementById('order-extra-cost-total-badge');
+    if (badgeEl) {
+        if (total > 0) {
+            const perUnitHint = mode === 'per_unit' ? ` (${qty} × $ ${amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : '';
+            badgeEl.textContent = `Total extra: $ ${total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${perUnitHint}`;
+            badgeEl.style.color = '#fbbf24';
+            badgeEl.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+        } else {
+            badgeEl.textContent = 'Total extra: $ 0,00';
+            badgeEl.style.color = 'var(--text-secondary)';
+            badgeEl.style.borderColor = 'var(--border-color)';
+        }
+    }
+
+    return { desc, amount: Number(amount.toFixed(2)), mode, total, addToPrice };
+}
+
+window.onOrderExtraCostChange = function () {
+    const checkedBoxes = document.querySelectorAll('#order-product-list .order-prod-checkbox:checked');
+    if (checkedBoxes.length > 0) {
+        recalculateOrderTotals();
+    } else {
+        onOrderFinancialChange('extra');
+    }
+};
+
+function getOrderCustomProductText(order) {
+    return getOrderPersonalizationText(order);
 }
 
 window.openEditOrderModal = function (orderId) {
@@ -4425,15 +4305,15 @@ window.openEditOrderModal = function (orderId) {
     const deliveryDateEl = document.getElementById('order-delivery-date');
     if (deliveryDateEl) deliveryDateEl.value = rawDeliveryDate;
 
-    // Extract items to match against catalog checkboxes or custom product input
+    // Extract items to match against catalog checkboxes, custom product input, or personalization
     const parsedOrderItems = [];
-    const savedCustomParts = [];
+    const savedPersonalizationParts = [];
 
     if (Array.isArray(order.items) && order.items.length > 0) {
         order.items.forEach(it => {
-            if (!it || !it.title) return;
-            if (it.isCustomOptional) {
-                savedCustomParts.push(String(it.title).trim());
+            if (!it || !it.title || it.isExtraCost) return;
+            if (it.isPersonalization || it.isCustomOptional) {
+                savedPersonalizationParts.push(String(it.title).trim());
             } else {
                 parsedOrderItems.push({
                     title: String(it.title).trim(),
@@ -4488,21 +4368,25 @@ window.openEditOrderModal = function (orderId) {
         productListBox.scrollTop = 0;
     }
 
-    const explicitCustom = getOrderCustomProductText(order);
-    const mergedCustomList = [];
-    const pushUniqueCustom = (txt) => {
-        const clean = String(txt || '').trim();
-        if (clean && !mergedCustomList.some(x => x.toLowerCase() === clean.toLowerCase())) {
-            mergedCustomList.push(clean);
-        }
-    };
-    if (explicitCustom) pushUniqueCustom(explicitCustom);
-    savedCustomParts.forEach(pushUniqueCustom);
-    unmatchedCustomTitles.forEach(pushUniqueCustom);
-
     const customProdInput = document.getElementById('order-custom-product');
     if (customProdInput) {
-        customProdInput.value = mergedCustomList.join(', ');
+        customProdInput.value = unmatchedCustomTitles.join(', ');
+    }
+
+    const explicitPers = getOrderPersonalizationText(order);
+    const mergedPersList = [];
+    const pushUniquePers = (txt) => {
+        const clean = String(txt || '').trim();
+        if (clean && !mergedPersList.some(x => x.toLowerCase() === clean.toLowerCase())) {
+            mergedPersList.push(clean);
+        }
+    };
+    if (explicitPers) pushUniquePers(explicitPers);
+    savedPersonalizationParts.forEach(pushUniquePers);
+
+    const persInput = document.getElementById('order-personalization');
+    if (persInput) {
+        persInput.value = mergedPersList.join(' • ');
     }
 
     const quantity = Number(order.quantity || 1);
@@ -4533,6 +4417,18 @@ window.openEditOrderModal = function (orderId) {
         depositInput.value = savedDeposit.toFixed(2);
         depositInput.dataset.userModified = (order.depositAmount !== undefined && order.depositAmount !== null) ? 'true' : 'false';
     }
+
+    const extraInfo = getOrderExtraCostInfo(order);
+    const extraDescEl = document.getElementById('order-extra-cost-desc');
+    if (extraDescEl) extraDescEl.value = extraInfo.desc;
+    const extraAmtEl = document.getElementById('order-extra-cost-amount');
+    if (extraAmtEl) extraAmtEl.value = extraInfo.amount > 0 ? extraInfo.amount.toFixed(2) : '0';
+    const extraModeEl = document.getElementById('order-extra-cost-mode');
+    if (extraModeEl) extraModeEl.value = extraInfo.mode;
+    const extraAddEl = document.getElementById('order-extra-cost-add-price');
+    if (extraAddEl) extraAddEl.checked = extraInfo.addToPrice;
+    readCurrentModalExtraCost(quantity);
+
     onOrderPaymentTypeChange();
     renderSelectedOrderProductsSummary();
 };
@@ -4618,17 +4514,20 @@ window.recalculateOrderTotals = function () {
 
     if (checkedCount > 0) {
         if (totalQtyInput) totalQtyInput.value = totalQty;
+        const extra = readCurrentModalExtraCost(totalQty);
+        const totalWithExtra = totalSuggested + (extra.addToPrice ? extra.total : 0);
         const avgUnit = totalQty > 0 ? (totalSuggested / totalQty) : 0;
         if (unitPriceInput) unitPriceInput.value = (checkedCount === 1 ? singleUnitPrice : avgUnit).toFixed(2);
-        if (totalSugEl) totalSugEl.value = `$ ${totalSuggested.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (totalSugEl) totalSugEl.value = `$ ${totalWithExtra.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
         if (finalPriceInput && (!finalPriceInput.dataset.userModified || finalPriceInput.dataset.userModified === 'false')) {
-            finalPriceInput.value = totalSuggested.toFixed(2);
+            finalPriceInput.value = totalWithExtra.toFixed(2);
         }
     } else {
         const currentQty = Math.max(1, parseInt(totalQtyInput?.value || 1, 10) || 1);
         const currentUnit = Math.max(0, parseFloat(unitPriceInput?.value || 0) || 0);
-        const total = currentQty * currentUnit;
+        const extra = readCurrentModalExtraCost(currentQty);
+        const total = (currentQty * currentUnit) + (extra.addToPrice ? extra.total : 0);
         if (totalSugEl) totalSugEl.value = `$ ${total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         if (finalPriceInput && (!finalPriceInput.dataset.userModified || finalPriceInput.dataset.userModified === 'false')) {
             finalPriceInput.value = total.toFixed(2);
@@ -4646,7 +4545,8 @@ window.onOrderFinancialChange = function (source) {
 
     const qty = Math.max(1, parseInt(totalQtyInput?.value || 1, 10) || 1);
     const unit = Math.max(0, parseFloat(unitPriceInput?.value || 0) || 0);
-    const totalSug = qty * unit;
+    const extra = readCurrentModalExtraCost(qty);
+    const totalSug = (qty * unit) + (extra.addToPrice ? extra.total : 0);
 
     if (totalSugEl) totalSugEl.value = `$ ${totalSug.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -4666,7 +4566,8 @@ window.syncOrderSuggestedPrice = function () {
 
     const qty = Math.max(1, parseInt(totalQtyInput?.value || 1, 10) || 1);
     const unit = Math.max(0, parseFloat(unitPriceInput?.value || 0) || 0);
-    const totalSug = qty * unit;
+    const extra = readCurrentModalExtraCost(qty);
+    const totalSug = (qty * unit) + (extra.addToPrice ? extra.total : 0);
 
     finalPriceInput.value = totalSug.toFixed(2);
     finalPriceInput.dataset.userModified = 'false';
@@ -4754,6 +4655,7 @@ window.saveNewOrder = function () {
     });
 
     const customProdTitle = (document.getElementById('order-custom-product')?.value || '').trim();
+    const personalizationText = (document.getElementById('order-personalization')?.value || '').trim();
     if (checkedItems.length === 0 && !customProdTitle) {
         alert('Por favor, selecciona al menos un producto del catálogo o escribe un producto personalizado.');
         return;
@@ -4771,14 +4673,16 @@ window.saveNewOrder = function () {
             productsStrings.push(it.quantity > 1 ? `${it.quantity}x ${it.title}` : it.title);
         });
         if (customProdTitle) {
+            productsStrings.push(customProdTitle);
             checkedItems.push({
                 title: customProdTitle,
                 quantity: 1,
                 unitSuggestedPrice: 0,
                 totalSuggestedPrice: 0,
-                weightGrams: 0,
-                isCustomOptional: true
+                weightGrams: 50,
+                isCustom: true
             });
+            totalQuantity += 1;
         }
         suggestedUnitPrice = totalQuantity > 0 ? (suggestedTotalPrice / totalQuantity) : 0;
     } else {
@@ -4793,6 +4697,37 @@ window.saveNewOrder = function () {
             totalSuggestedPrice: suggestedTotalPrice,
             weightGrams: 50 * totalQuantity,
             isCustom: true
+        });
+    }
+
+    if (personalizationText) {
+        checkedItems.push({
+            title: personalizationText,
+            quantity: 1,
+            unitSuggestedPrice: 0,
+            totalSuggestedPrice: 0,
+            weightGrams: 0,
+            isPersonalization: true,
+            isCustomOptional: true
+        });
+    }
+
+    const extraCost = readCurrentModalExtraCost(totalQuantity);
+    if (extraCost.addToPrice && extraCost.total > 0) {
+        suggestedTotalPrice += extraCost.total;
+    }
+    if (extraCost.total > 0 || extraCost.desc) {
+        checkedItems.push({
+            title: extraCost.desc || 'Costo extra / accesorio',
+            quantity: 1,
+            unitSuggestedPrice: 0,
+            totalSuggestedPrice: 0,
+            weightGrams: 0,
+            isExtraCost: true,
+            amount: extraCost.amount,
+            mode: extraCost.mode,
+            total: extraCost.total,
+            addToPrice: extraCost.addToPrice
         });
     }
 
@@ -4821,6 +4756,12 @@ window.saveNewOrder = function () {
             existingOrder.products = productsStrings;
             existingOrder.items = checkedItems;
             existingOrder.customProduct = customProdTitle;
+            existingOrder.personalization = personalizationText;
+            existingOrder.extraCostDesc = extraCost.desc;
+            existingOrder.extraCostAmount = extraCost.amount;
+            existingOrder.extraCostMode = extraCost.mode;
+            existingOrder.extraCostTotal = extraCost.total;
+            existingOrder.extraCostAddToPrice = extraCost.addToPrice;
             existingOrder.payment = payment;
             existingOrder.depositAmount = Number(depositAmount.toFixed(2));
             syncOrderFinancialMeta(existingOrder);
@@ -4850,6 +4791,12 @@ window.saveNewOrder = function () {
         products: productsStrings,
         items: checkedItems,
         customProduct: customProdTitle,
+        personalization: personalizationText,
+        extraCostDesc: extraCost.desc,
+        extraCostAmount: extraCost.amount,
+        extraCostMode: extraCost.mode,
+        extraCostTotal: extraCost.total,
+        extraCostAddToPrice: extraCost.addToPrice,
         status: 'En Cola',
         payment,
         depositAmount: Number(depositAmount.toFixed(2)),
@@ -4870,7 +4817,7 @@ window.saveNewOrder = function () {
 };
 
 let currentOrderStatusFilter = 'all';
-let currentOrdersViewMode = localStorage.getItem('jf3d_orders_view_mode_v2') || 'cards';
+let currentOrdersViewMode = localStorage.getItem('jf3d_orders_view_mode_v3') || 'table';
 let currentOrdersSort = localStorage.getItem('jf3d_orders_sort') || 'orderDate_desc';
 
 window.onOrdersSortSelectChange = function (sortVal) {
@@ -4967,8 +4914,8 @@ function normalizeActiveOrderStatus(rawStatus) {
 }
 
 window.setOrdersViewMode = function (mode) {
-    currentOrdersViewMode = mode === 'table' ? 'table' : 'cards';
-    try { localStorage.setItem('jf3d_orders_view_mode_v2', currentOrdersViewMode); } catch (e) { }
+    currentOrdersViewMode = mode === 'cards' ? 'cards' : 'table';
+    try { localStorage.setItem('jf3d_orders_view_mode_v3', currentOrdersViewMode); } catch (e) { }
 
     const btnTable = document.getElementById('btn-orders-view-table');
     const btnCards = document.getElementById('btn-orders-view-cards');
@@ -4991,6 +4938,7 @@ window.setOrderStatusFilter = function (statusValue) {
 
 window.resetOrdersFilters = function () {
     currentOrderStatusFilter = 'all';
+    activePendingGroupFilter = null;
     document.querySelectorAll('[id^="filter-order-status-"]').forEach(btn => btn.classList.remove('active'));
     const allBtn = document.getElementById('filter-order-status-all');
     if (allBtn) allBtn.classList.add('active');
@@ -5068,7 +5016,9 @@ function buildOrderPaymentSelectHtml(orderId, currentPayment) {
 
 // --- RESUMEN SUMADO DE PRODUCTOS PENDIENTES DE ENTREGA ---
 let currentPendingSummaryScope = localStorage.getItem('jf3d_pending_summary_scope') || 'all'; // 'all' | 'En Cola' | 'Terminado'
-let isPendingSummaryCollapsed = localStorage.getItem('jf3d_pending_summary_collapsed') === 'true';
+let currentPendingSummaryGroupMode = localStorage.getItem('jf3d_pending_summary_mode') || 'smart'; // 'smart' | 'exact'
+let isPendingSummaryCollapsed = true; // Oculto por defecto al ingresar
+let activePendingGroupFilter = null; // { key, label, orderIds: Set<string> }
 
 window.setPendingSummaryScope = function (scope) {
     currentPendingSummaryScope = (scope === 'En Cola' || scope === 'Terminado') ? scope : 'all';
@@ -5076,22 +5026,32 @@ window.setPendingSummaryScope = function (scope) {
     renderPendingDeliveryProductsSummary();
 };
 
+window.setPendingSummaryGroupingMode = function (mode) {
+    currentPendingSummaryGroupMode = mode === 'exact' ? 'exact' : 'smart';
+    try { localStorage.setItem('jf3d_pending_summary_mode', currentPendingSummaryGroupMode); } catch (e) { }
+    activePendingGroupFilter = null;
+    renderOrdersTable();
+};
+
 window.togglePendingProductsSummary = function () {
     isPendingSummaryCollapsed = !isPendingSummaryCollapsed;
-    try { localStorage.setItem('jf3d_pending_summary_collapsed', String(isPendingSummaryCollapsed)); } catch (e) { }
     renderPendingDeliveryProductsSummary();
 };
 
-window.filterOrdersByPendingProduct = function (productTitle) {
-    const searchInput = document.getElementById('orders-search-input');
-    const cleanTitle = String(productTitle || '').trim();
-    if (!searchInput) return;
+window.clearPendingGroupFilter = function () {
+    activePendingGroupFilter = null;
+    renderOrdersTable();
+};
 
-    const currentVal = (searchInput.value || '').trim();
-    if (normalizeSearchStr(currentVal) === normalizeSearchStr(cleanTitle)) {
-        searchInput.value = '';
+window.filterOrdersByPendingGroup = function (groupKey, groupLabel, orderIdsArr) {
+    if (activePendingGroupFilter && activePendingGroupFilter.key === groupKey) {
+        activePendingGroupFilter = null;
     } else {
-        searchInput.value = cleanTitle;
+        activePendingGroupFilter = {
+            key: groupKey,
+            label: groupLabel,
+            orderIds: new Set(Array.isArray(orderIdsArr) ? orderIdsArr : [])
+        };
         if (currentPendingSummaryScope === 'En Cola' || currentPendingSummaryScope === 'Terminado') {
             currentOrderStatusFilter = currentPendingSummaryScope;
         } else if (currentOrderStatusFilter === 'Entregado' || currentOrderStatusFilter === 'Eliminado') {
@@ -5104,30 +5064,228 @@ window.filterOrdersByPendingProduct = function (productTitle) {
     renderOrdersTable();
 };
 
+function splitCompositeOrderItem(title, qty) {
+    const clean = String(title || '').trim();
+    if (!clean.includes('/')) return [{ title: clean, qty }];
+
+    const parts = clean.split('/').map(p => p.trim()).filter(Boolean);
+    if (parts.length < 2) return [{ title: clean, qty }];
+
+    // Only split when EVERY segment explicitly starts with "<qty> <product noun>" (e.g. "1 Vaso Gallina River / 1 Vaso Independiente 750 Ml")
+    const productHeadRegex = /^(\d+)\s+(vaso|chop|jarra|chuc?ky|generala|gancho|llavero|maceta|porta|soporte|kit|ajedrez|abanico|arbol|papa|reno|muneco|conejo|estadio|estuche|adorno|topper|caramelera|qr)\b(.+)$/i;
+    const parsedParts = [];
+    let sumPartQty = 0;
+
+    for (const part of parts) {
+        const normPart = normalizeSearchStr(part);
+        const m = normPart.match(productHeadRegex);
+        if (!m) return [{ title: clean, qty }];
+        const pQty = Math.max(1, parseInt(m[1], 10) || 1);
+        const origWithoutNum = part.replace(/^\d+\s+/, '').trim();
+        parsedParts.push({ title: origWithoutNum, qty: pQty });
+        sumPartQty += pQty;
+    }
+
+    if (sumPartQty === qty) {
+        return parsedParts;
+    }
+    return [{ title: clean, qty }];
+}
+
+function resolveProductGroupInfo(rawTitle, internalList) {
+    const cleanTitle = String(rawTitle || '').trim();
+    const norm = normalizeSearchStr(cleanTitle).replace(/\s+/g, ' ');
+    const list = Array.isArray(internalList) ? internalList : [];
+
+    if (currentPendingSummaryGroupMode === 'exact') {
+        const exactProd = list.find(p => p.title && normalizeSearchStr(p.title) === norm);
+        return {
+            key: `exact:${norm}`,
+            label: exactProd ? exactProd.title : cleanTitle,
+            imageSrc: exactProd?.imageSrc || ''
+        };
+    }
+
+    const findCatalogImage = (matcherFn) => {
+        const found = list.find(p => p && p.title && p.imageSrc && matcherFn(normalizeSearchStr(p.title)));
+        return found ? found.imageSrc : '';
+    };
+
+    // Reglas inteligentes de Modelo Base (agrupa colores, nombres, clubes, medidas y variaciones menores)
+    const familyRules = [
+        {
+            key: 'vaso_botella_cortada',
+            label: 'Vaso Botella Cortada',
+            test: (s) => /\b(vaso|chop)\b.*\bbotella\b/.test(s) || /\bbotella\s+cort(a|ada)\b/.test(s),
+            imgMatch: (s) => s.includes('botella') && (s.includes('cortada') || s.includes('chop') || s.includes('vaso'))
+        },
+        {
+            key: 'vaso_mono_fernetero',
+            label: 'Vaso Mono Fernetero / Chop',
+            test: (s) => /\bmono\s*(fernetero|chop)\b/.test(s) || /\bvaso\s+mono\b/.test(s),
+            imgMatch: (s) => s.includes('mono') && (s.includes('chop') || s.includes('fernetero'))
+        },
+        {
+            key: 'vaso_gallina',
+            label: 'Vaso Gallina',
+            test: (s) => (/\b(vaso|chop)\b/.test(s) && /\bgallina\b/.test(s)) || /\bgallina\s+chop\b/.test(s),
+            imgMatch: (s) => s.includes('gallina') && (s.includes('chop') || s.includes('vaso'))
+        },
+        {
+            key: 'chucky',
+            label: 'Chucky',
+            test: (s) => /\bchuc?ky\b/.test(s),
+            imgMatch: (s) => /chuc?ky/.test(s)
+        },
+        {
+            key: 'vaso_jarra',
+            label: 'Vaso Jarra',
+            test: (s) => /\bjarra\b/.test(s),
+            imgMatch: (s) => s.includes('jarra')
+        },
+        {
+            key: 'vaso_fernetero',
+            label: 'Vaso Fernetero',
+            test: (s) => /\bvaso\s+fernetero\b/.test(s),
+            imgMatch: (s) => s.includes('fernetero')
+        },
+        {
+            key: 'generala',
+            label: 'Generala',
+            test: (s) => /\bgenerala\b/.test(s),
+            imgMatch: (s) => s.includes('generala')
+        },
+        {
+            key: 'gancho_dental',
+            label: 'Gancho Dental',
+            test: (s) => /\bgancho\s+dental\b/.test(s),
+            imgMatch: (s) => s.includes('gancho dental')
+        },
+        {
+            key: 'ajedrez',
+            label: 'Ajedrez',
+            test: (s) => /\bajedrez\b/.test(s),
+            imgMatch: (s) => s.includes('ajedrez')
+        },
+        {
+            key: 'porta_lapiz',
+            label: 'Porta Lápiz',
+            test: (s) => /\bporta\s*lapiz\b|\bportalapiz\b/.test(s),
+            imgMatch: (s) => s.includes('lapiz')
+        },
+        {
+            key: 'juego_montessori',
+            label: 'Juego Montessori',
+            test: (s) => /\bmontessori\b|\bmonstessori\b/.test(s),
+            imgMatch: (s) => s.includes('montessori') || s.includes('monstessori')
+        },
+        {
+            key: 'adorno_sorbete',
+            label: 'Adorno Sorbete',
+            test: (s) => /\badorno\s+sorbete\b/.test(s),
+            imgMatch: (s) => s.includes('adorno sorbete')
+        },
+        {
+            key: 'llavero_margarita',
+            label: 'Llavero Margarita Abrelata',
+            test: (s) => /\bllavero\s+margarita\b/.test(s),
+            imgMatch: (s) => s.includes('llavero margarita')
+        },
+        {
+            key: 'kit_sensorial',
+            label: 'Kit Sensorial',
+            test: (s) => /\bkit\s+sensorial\b/.test(s),
+            imgMatch: (s) => s.includes('kit sensorial')
+        },
+        {
+            key: 'conejo_dispenser',
+            label: 'Conejo Dispenser de Algodón',
+            test: (s) => /\bconejo\s+dispenser\b/.test(s),
+            imgMatch: (s) => s.includes('conejo dispenser')
+        },
+        {
+            key: 'qr_rm_joyas',
+            label: 'QR RM Joyas',
+            test: (s) => /\bqr\s+rm\s+joyas\b/.test(s),
+            imgMatch: (s) => s.includes('qr rm joyas')
+        },
+        {
+            key: 'abanico_libelula',
+            label: 'Abanico Libélula',
+            test: (s) => /\babanico\s+libelula\b/.test(s),
+            imgMatch: (s) => s.includes('abanico')
+        },
+        {
+            key: 'pack_navidad',
+            label: 'Pack Navidad (Árbol / Papá Noel / Reno)',
+            test: (s) => /\barbol(ito)?\s+navidad\b/.test(s) && (/\bpapa\s+noel\b/.test(s) || /\breno\b/.test(s)),
+            imgMatch: (s) => s.includes('arbol navidad') || s.includes('papa noel')
+        }
+    ];
+
+    for (const rule of familyRules) {
+        if (rule.test(norm)) {
+            return {
+                key: `family:${rule.key}`,
+                label: rule.label,
+                imageSrc: findCatalogImage(rule.imgMatch)
+            };
+        }
+    }
+
+    // Dinámico: si contiene el nombre completo de algún producto del Catálogo Interno (del más largo al más corto)
+    const sortedCatalog = [...list]
+        .filter(p => p && p.title && normalizeSearchStr(p.title).length >= 5)
+        .sort((a, b) => b.title.length - a.title.length);
+
+    for (const prod of sortedCatalog) {
+        const catNorm = normalizeSearchStr(prod.title);
+        if (norm === catNorm || norm.startsWith(catNorm + ' ') || norm.includes(catNorm)) {
+            return {
+                key: `cat:${catNorm}`,
+                label: prod.title,
+                imageSrc: prod.imageSrc || ''
+            };
+        }
+    }
+
+    // Limpieza genérica para otros productos personalizados (quita medidas 500ml/750ml/1L al final)
+    const cleanedDisplay = cleanTitle
+        .replace(/\b\d+\s*(ml|l|lt|lts|cm|mm)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim() || cleanTitle;
+    const cleanedKey = normalizeSearchStr(cleanedDisplay);
+
+    return {
+        key: `custom:${cleanedKey}`,
+        label: cleanedDisplay,
+        imageSrc: ''
+    };
+}
+
 function extractOrderLineItemsForSummary(order) {
-    const result = [];
-    if (!order) return result;
+    const rawResult = [];
+    if (!order) return rawResult;
 
     if (Array.isArray(order.items) && order.items.length > 0) {
-        const regularItems = order.items.filter(it => it && !it.isCustomOptional && String(it.title || '').trim());
+        const regularItems = order.items.filter(it => it && !it.isCustomOptional && !it.isPersonalization && !it.isExtraCost && String(it.title || '').trim());
         if (regularItems.length > 0) {
             regularItems.forEach(it => {
-                result.push({
+                rawResult.push({
                     title: String(it.title).trim(),
                     qty: Math.max(1, parseInt(it.quantity || 1, 10) || 1)
                 });
             });
-            return result;
         }
     }
 
-    if (Array.isArray(order.products) && order.products.length > 0) {
+    if (rawResult.length === 0 && Array.isArray(order.products) && order.products.length > 0) {
         order.products.forEach(rawStr => {
             const str = String(rawStr || '').trim();
             if (!str) return;
             const m = str.match(/^(\d+)x\s+(.+)$/i);
             if (m) {
-                result.push({
+                rawResult.push({
                     title: m[2].trim(),
                     qty: Math.max(1, parseInt(m[1], 10) || 1)
                 });
@@ -5135,20 +5293,29 @@ function extractOrderLineItemsForSummary(order) {
                 const fallbackQty = (order.products.length === 1 && Number(order.quantity) > 1)
                     ? Math.max(1, parseInt(order.quantity, 10) || 1)
                     : 1;
-                result.push({
+                rawResult.push({
                     title: str,
                     qty: fallbackQty
                 });
             }
         });
-    } else if (order.customProduct && String(order.customProduct).trim()) {
-        result.push({
+    } else if (rawResult.length === 0 && order.customProduct && String(order.customProduct).trim()) {
+        rawResult.push({
             title: String(order.customProduct).trim(),
             qty: Math.max(1, parseInt(order.quantity || 1, 10) || 1)
         });
     }
 
-    return result;
+    // En modo inteligente, separar pedidos combinados tipo "1 Vaso Gallina River / 1 Vaso Independiente 750 Ml"
+    if (currentPendingSummaryGroupMode === 'smart') {
+        const expanded = [];
+        rawResult.forEach(it => {
+            splitCompositeOrderItem(it.title, it.qty).forEach(sub => expanded.push(sub));
+        });
+        return expanded;
+    }
+
+    return rawResult;
 }
 
 window.renderPendingDeliveryProductsSummary = function (activeOrdersOverride) {
@@ -5156,6 +5323,12 @@ window.renderPendingDeliveryProductsSummary = function (activeOrdersOverride) {
     const bodyEl = document.getElementById('orders-pending-products-body');
     const toggleBtn = document.getElementById('btn-toggle-pending-summary');
     if (!grid) return;
+
+    // Sync grouping mode buttons active state
+    const btnModeSmart = document.getElementById('btn-pending-mode-smart');
+    const btnModeExact = document.getElementById('btn-pending-mode-exact');
+    if (btnModeSmart) btnModeSmart.classList.toggle('active', currentPendingSummaryGroupMode === 'smart');
+    if (btnModeExact) btnModeExact.classList.toggle('active', currentPendingSummaryGroupMode === 'exact');
 
     // Sync scope buttons active state
     const btnAll = document.getElementById('btn-pending-scope-all');
@@ -5187,7 +5360,6 @@ window.renderPendingDeliveryProductsSummary = function (activeOrdersOverride) {
     pendingOrders.forEach(order => {
         const st = normalizeActiveOrderStatus(order.status);
         const lineItems = extractOrderLineItemsForSummary(order);
-        const seenInThisOrder = new Set();
 
         lineItems.forEach(it => {
             const qty = it.qty;
@@ -5200,31 +5372,29 @@ window.renderPendingDeliveryProductsSummary = function (activeOrdersOverride) {
                 return;
             }
 
-            const normKey = normalizeSearchStr(it.title);
-            if (!normKey) return;
+            const groupInfo = resolveProductGroupInfo(it.title, internalList);
+            if (!groupInfo || !groupInfo.key) return;
 
-            let entry = groupedMap.get(normKey);
+            let entry = groupedMap.get(groupInfo.key);
             if (!entry) {
-                const matchProd = internalList.find(p => p.title && normalizeSearchStr(p.title) === normKey);
                 entry = {
-                    title: matchProd ? matchProd.title : it.title,
-                    imageSrc: matchProd?.imageSrc || '',
+                    key: groupInfo.key,
+                    title: groupInfo.label,
+                    imageSrc: groupInfo.imageSrc || '',
                     totalQty: 0,
                     colaQty: 0,
                     terminadoQty: 0,
-                    ordersCount: 0
+                    orderIds: new Set(),
+                    variants: []
                 };
-                groupedMap.set(normKey, entry);
+                groupedMap.set(groupInfo.key, entry);
             }
 
             entry.totalQty += qty;
             if (st === 'En Cola') entry.colaQty += qty;
             else if (st === 'Terminado') entry.terminadoQty += qty;
-
-            if (!seenInThisOrder.has(normKey)) {
-                entry.ordersCount++;
-                seenInThisOrder.add(normKey);
-            }
+            entry.orderIds.add(order.id);
+            entry.variants.push(`• ${qty}x ${it.title} (${order.clientName || 'Cliente'})`);
         });
     });
 
@@ -5240,6 +5410,15 @@ window.renderPendingDeliveryProductsSummary = function (activeOrdersOverride) {
 
     const groupedList = Array.from(groupedMap.values()).sort((a, b) => b.totalQty - a.totalQty || a.title.localeCompare(b.title, 'es'));
 
+    // Keep activePendingGroupFilter synced with latest orderIds if still active
+    if (activePendingGroupFilter) {
+        const refreshed = groupedMap.get(activePendingGroupFilter.key);
+        if (refreshed) {
+            activePendingGroupFilter.orderIds = refreshed.orderIds;
+            activePendingGroupFilter.label = refreshed.title;
+        }
+    }
+
     if (groupedList.length === 0) {
         const emptyText = pendingOrders.length === 0
             ? '🎉 ¡Excelente! No te quedan productos pendientes de entrega.'
@@ -5252,13 +5431,10 @@ window.renderPendingDeliveryProductsSummary = function (activeOrdersOverride) {
         return;
     }
 
-    const activeSearchNorm = normalizeSearchStr(document.getElementById('orders-search-input')?.value || '');
-    const escAttr = (str) => String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-
     grid.innerHTML = '';
     groupedList.forEach(item => {
-        const isFiltered = activeSearchNorm && activeSearchNorm === normalizeSearchStr(item.title);
-        const safeTitle = escAttr(item.title);
+        const isFiltered = activePendingGroupFilter && activePendingGroupFilter.key === item.key;
+        const ordersCount = item.orderIds.size;
         const thumbHtml = item.imageSrc
             ? `<img src="${item.imageSrc}" alt="${item.title}" style="width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border-color); flex-shrink: 0;">`
             : `<div style="width: 34px; height: 34px; border-radius: 6px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;">📦</div>`;
@@ -5266,16 +5442,17 @@ window.renderPendingDeliveryProductsSummary = function (activeOrdersOverride) {
         const breakdownParts = [];
         if (item.colaQty > 0) breakdownParts.push(`<span style="color:#fbbf24;">⏳ ${item.colaQty}</span>`);
         if (item.terminadoQty > 0) breakdownParts.push(`<span style="color:#34d399;">✅ ${item.terminadoQty}</span>`);
-        breakdownParts.push(`<span>${item.ordersCount} ${item.ordersCount === 1 ? 'ped.' : 'peds.'}</span>`);
+        breakdownParts.push(`<span>${ordersCount} ${ordersCount === 1 ? 'ped.' : 'peds.'}</span>`);
 
         const card = document.createElement('div');
-        card.onclick = () => filterOrdersByPendingProduct(item.title);
-        card.title = `Clic para filtrar los pedidos que incluyen "${item.title}"`;
+        const orderIdsArr = Array.from(item.orderIds);
+        card.onclick = () => filterOrdersByPendingGroup(item.key, item.title, orderIdsArr);
+        card.title = `Clic para ver los ${ordersCount} pedido(s) de "${item.title}":\n${item.variants.join('\n')}`;
         card.style.cssText = `
             display: flex; align-items: center; justify-content: space-between; gap: 10px;
             padding: 8px 11px; border-radius: 9px; cursor: pointer; transition: all 0.18s ease;
-            background: ${isFiltered ? 'rgba(0, 153, 255, 0.18)' : 'rgba(10, 12, 16, 0.7)'};
-            border: 1px solid ${isFiltered ? 'rgba(56, 189, 248, 0.7)' : 'var(--border-color)'};
+            background: ${isFiltered ? 'rgba(0, 153, 255, 0.2)' : 'rgba(10, 12, 16, 0.7)'};
+            border: 1px solid ${isFiltered ? 'rgba(56, 189, 248, 0.8)' : 'var(--border-color)'};
         `;
         card.innerHTML = `
             <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
@@ -5332,8 +5509,19 @@ window.renderOrdersTable = function () {
 
     const resetBtn = document.getElementById('btn-reset-orders-filters');
     if (resetBtn) {
-        const hasActiveFilter = currentOrderStatusFilter !== 'all' || paymentFilter !== 'all' || rawSearch.length > 0;
+        const hasActiveFilter = currentOrderStatusFilter !== 'all' || paymentFilter !== 'all' || rawSearch.length > 0 || !!activePendingGroupFilter;
         resetBtn.style.display = hasActiveFilter ? 'inline-flex' : 'none';
+    }
+
+    const groupBanner = document.getElementById('orders-active-group-banner');
+    const groupBannerText = document.getElementById('orders-active-group-text');
+    if (groupBanner && groupBannerText) {
+        if (activePendingGroupFilter) {
+            groupBannerText.textContent = `📦 Filtrado por modelo: ${activePendingGroupFilter.label} (${activePendingGroupFilter.orderIds.size} ${activePendingGroupFilter.orderIds.size === 1 ? 'pedido' : 'pedidos'})`;
+            groupBanner.style.display = 'flex';
+        } else {
+            groupBanner.style.display = 'none';
+        }
     }
 
     if (!isViewingTrash && activeOrdersList.length === 0) {
@@ -5361,6 +5549,10 @@ window.renderOrdersTable = function () {
             }
         }
 
+        if (activePendingGroupFilter && !activePendingGroupFilter.orderIds.has(order.id)) {
+            return false;
+        }
+
         const orderPayment = order.payment || 'Pendiente';
         if (paymentFilter !== 'all' && orderPayment !== paymentFilter) {
             return false;
@@ -5369,8 +5561,8 @@ window.renderOrdersTable = function () {
             const idText = normalizeSearchStr(`#${(order.id || '').slice(-4)}`);
             const clientText = normalizeSearchStr(order.clientName || '');
             const prodsText = normalizeSearchStr(Array.isArray(order.products) ? order.products.join(' ') : (order.products || ''));
-            const customText = normalizeSearchStr(getOrderCustomProductText(order));
-            if (!idText.includes(searchQuery) && !clientText.includes(searchQuery) && !prodsText.includes(searchQuery) && !customText.includes(searchQuery)) {
+            const persText = normalizeSearchStr(getOrderPersonalizationText(order));
+            if (!idText.includes(searchQuery) && !clientText.includes(searchQuery) && !prodsText.includes(searchQuery) && !persText.includes(searchQuery)) {
                 return false;
             }
         }
@@ -5423,13 +5615,13 @@ window.renderOrdersTable = function () {
         const quantity = Number(order.quantity || (order.products ? order.products.length : 1)) || 1;
         const finalPrice = Number(order.finalPrice !== undefined ? order.finalPrice : (order.totalPrice || 0));
         const productsListText = Array.isArray(order.products) ? order.products.join(', ') : (order.products || '');
-        const customProductText = getOrderCustomProductText(order);
+        const customProductText = getOrderPersonalizationText(order);
         const showSeparateCustomBadge = customProductText && productsListText.toLowerCase() !== customProductText.toLowerCase() && !productsListText.toLowerCase().includes(customProductText.toLowerCase());
         const customTableSubHtml = showSeparateCustomBadge
-            ? `<div style="font-size:11px; color:#c084fc; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${customProductText}">📝 ${customProductText}</div>`
+            ? `<div style="font-size:11px; color:#c084fc; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${customProductText}">🎨 ${customProductText}</div>`
             : '';
         const customCardSubHtml = showSeparateCustomBadge
-            ? `<div style="font-size:11.5px; color:#e9d5ff; background:rgba(168,85,247,0.1); border:1px dashed rgba(192,132,252,0.35); border-radius:6px; padding:5px 9px; margin-top:-4px;">📝 <strong>Opcional:</strong> ${customProductText}</div>`
+            ? `<div style="font-size:11.5px; color:#e9d5ff; background:rgba(168,85,247,0.1); border:1px dashed rgba(192,132,252,0.35); border-radius:6px; padding:5px 9px; margin-top:-4px;">🎨 <strong>Personalización:</strong> ${customProductText}</div>`
             : '';
         const prodImgSrc = findOrderProductImage(order);
         const thumbHtml = prodImgSrc
@@ -5465,6 +5657,10 @@ window.renderOrdersTable = function () {
 
         // 1. Render Compact Table Row (Option 1)
         const finInfo = getOrderFinancialBreakdown(order);
+        const extraCostInfo = getOrderExtraCostInfo(order);
+        const extraCostSubBadge = extraCostInfo.total > 0
+            ? `<div style="font-size:10.5px; color:#fbbf24; margin-top:2px;" title="${extraCostInfo.desc || 'Costo extra / accesorios'}">🧩 Extra: $ ${extraCostInfo.total.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}${extraCostInfo.desc ? ` (${extraCostInfo.desc})` : ''}</div>`
+            : '';
         const depositSubBadge = order.payment === 'Seña Pagada'
             ? `<div style="font-size:10.5px; color:#38bdf8; margin-top:2px; cursor:pointer;" onclick="openOrderCashAdjustModal('${order.id}')" title="Clic para ajustar monto de seña">Seña: $ ${finInfo.collectedAmount.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} • Resta: $ ${finInfo.pendingAmount.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ✏️</div>`
             : '';
@@ -5490,6 +5686,7 @@ window.renderOrdersTable = function () {
             <td style="text-align: right; white-space:nowrap;">
                 <strong style="color:var(--success); font-size:13.5px;">$ ${finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                 ${depositSubBadge}
+                ${extraCostSubBadge}
             </td>
             <td style="white-space:nowrap; font-size:12px; color:var(--text-secondary);">🚚 ${formattedDeliveryDate}</td>
             <td style="white-space:nowrap;">${statusSelectHtml}</td>
@@ -5522,6 +5719,7 @@ window.renderOrdersTable = function () {
                         <span style="font-size:10.5px; color:var(--text-secondary); display:block;">Valor a Cobrar</span>
                         <strong style="font-size:15.5px; color:var(--success);">$ ${finalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                         ${depositSubBadge}
+                        ${extraCostSubBadge}
                     </div>
                 </div>
 
@@ -5597,11 +5795,12 @@ window.openViewOrderModal = function (orderId) {
     // Build detailed items breakdown
     const internalList = appState.internalProducts || [];
     const itemsToDisplay = [];
-    const customProductText = getOrderCustomProductText(order);
+    const customProductText = getOrderPersonalizationText(order);
+    const extraInfo = getOrderExtraCostInfo(order);
 
     if (Array.isArray(order.items) && order.items.length > 0) {
         order.items.forEach(it => {
-            if (!it || it.isCustomOptional) return;
+            if (!it || it.isCustomOptional || it.isPersonalization || it.isExtraCost) return;
             const matchProd = internalList.find(p => p.title && it.title && p.title.trim().toLowerCase() === it.title.trim().toLowerCase());
             itemsToDisplay.push({
                 title: it.title || 'Producto',
@@ -5630,10 +5829,23 @@ window.openViewOrderModal = function (orderId) {
 
     const customNoteSectionHtml = customProductText
         ? `
-            <!-- Producto Personalizado / Detalle Opcional -->
+            <!-- Personalización / Detalles del Pedido -->
             <div style="background: rgba(168, 85, 247, 0.1); border: 1px dashed rgba(192, 132, 252, 0.45); border-radius: 8px; padding: 10px 12px;">
-                <span style="font-size: 11px; text-transform: uppercase; color: #c084fc; font-weight: 700; letter-spacing: 0.4px; display: block; margin-bottom: 3px;">📝 Producto Personalizado / Detalle Opcional</span>
+                <span style="font-size: 11px; text-transform: uppercase; color: #c084fc; font-weight: 700; letter-spacing: 0.4px; display: block; margin-bottom: 3px;">🎨 Personalización / Detalles del Pedido</span>
                 <div style="font-size: 13px; color: var(--text-primary); font-weight: 500; white-space: pre-wrap;">${customProductText}</div>
+            </div>
+        `
+        : '';
+
+    const extraCostSectionHtml = (extraInfo.total > 0 || extraInfo.desc)
+        ? `
+            <!-- Costo Extra / Accesorios Comprados Aparte -->
+            <div style="background: rgba(245, 158, 11, 0.09); border: 1px dashed rgba(245, 158, 11, 0.4); border-radius: 8px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div>
+                    <span style="font-size: 11px; text-transform: uppercase; color: #fbbf24; font-weight: 700; letter-spacing: 0.4px; display: block; margin-bottom: 2px;">🧩 Costo Extra / Accesorios</span>
+                    <div style="font-size: 13px; color: var(--text-primary); font-weight: 500;">${extraInfo.desc || 'Insumo / accesorio adicional'}${extraInfo.mode === 'per_unit' ? ` <span style="font-size:11px; color:var(--text-secondary);">(${quantity} × $ ${extraInfo.amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>` : ''}</div>
+                </div>
+                <strong style="font-size: 14.5px; color: #fbbf24;">$ ${extraInfo.total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
             </div>
         `
         : '';
@@ -5738,6 +5950,8 @@ window.openViewOrderModal = function (orderId) {
         </div>
 
         ${customNoteSectionHtml}
+
+        ${extraCostSectionHtml}
 
         <!-- Estado de Stock de Filamento -->
         <div style="font-size: 11.5px; color: var(--text-secondary); background: rgba(10, 12, 16, 0.5); border: 1px solid var(--border-color); border-radius: 8px; padding: 9px 12px;">
@@ -5857,7 +6071,13 @@ function syncOrderFinancialMeta(order) {
         customProductionCost: order.customProductionCost,
         deleted: !!order.deleted,
         previousStatus: order.previousStatus || null,
-        customProduct: order.customProduct || ''
+        customProduct: order.customProduct || '',
+        personalization: order.personalization || '',
+        extraCostDesc: order.extraCostDesc || '',
+        extraCostAmount: Number(order.extraCostAmount || 0),
+        extraCostMode: order.extraCostMode || 'total',
+        extraCostTotal: Number(order.extraCostTotal || 0),
+        extraCostAddToPrice: order.extraCostAddToPrice !== false
     };
 }
 
@@ -5889,7 +6109,7 @@ window.calculateOrderAutoProductionCost = function (order) {
 
     if (Array.isArray(order.items) && order.items.length > 0) {
         order.items.forEach(it => {
-            if (!it || (it.isCustomOptional && !(Number(it.unitSuggestedPrice) > 0))) return;
+            if (!it || it.isExtraCost || ((it.isCustomOptional || it.isPersonalization) && !(Number(it.unitSuggestedPrice) > 0))) return;
             const qty = Math.max(1, Number(it.quantity || 1));
             const titleLower = String(it.title || '').trim().toLowerCase();
             const matchProd = internalList.find(p => p.title && p.title.trim().toLowerCase() === titleLower);
@@ -5923,6 +6143,9 @@ window.calculateOrderAutoProductionCost = function (order) {
         totalCost = sugTotal / (1 + (defaultMarkup / 100));
     }
 
+    const extraInfo = typeof getOrderExtraCostInfo === 'function' ? getOrderExtraCostInfo(order) : { total: 0 };
+    totalCost += (extraInfo.total || 0);
+
     return Number(Math.max(0, totalCost).toFixed(2));
 };
 
@@ -5934,6 +6157,8 @@ window.getOrderFinancialBreakdown = function (order) {
             pendingAmount: 0,
             autoProductionCost: 0,
             productionCost: 0,
+            extraCostTotal: 0,
+            extraCostDesc: '',
             isCustomCost: false,
             realProfitCollected: 0,
             projectedProfit: 0
@@ -5959,6 +6184,7 @@ window.getOrderFinancialBreakdown = function (order) {
         pendingAmount = finalPrice;
     }
 
+    const extraInfo = typeof getOrderExtraCostInfo === 'function' ? getOrderExtraCostInfo(order) : { total: 0, desc: '' };
     const autoProductionCost = calculateOrderAutoProductionCost(order);
     const isCustomCost = order.customProductionCost !== undefined && order.customProductionCost !== null && !isNaN(Number(order.customProductionCost));
     const productionCost = isCustomCost ? Math.max(0, Number(order.customProductionCost)) : autoProductionCost;
@@ -5973,6 +6199,8 @@ window.getOrderFinancialBreakdown = function (order) {
         pendingAmount: Number(pendingAmount.toFixed(2)),
         autoProductionCost: Number(autoProductionCost.toFixed(2)),
         productionCost: Number(productionCost.toFixed(2)),
+        extraCostTotal: Number((extraInfo.total || 0).toFixed(2)),
+        extraCostDesc: extraInfo.desc || '',
         isCustomCost,
         realProfitCollected,
         projectedProfit
@@ -6235,9 +6463,10 @@ window.renderCashModule = function () {
                     <strong style="color:${fin.pendingAmount > 0 ? '#fbbf24' : 'var(--text-secondary)'}; font-size:13.5px;">${fmtMoney(fin.pendingAmount)}</strong>
                 </td>
                 <td style="text-align:right; white-space:nowrap;">
-                    <span style="color:#f87171; font-size:12.5px; cursor:pointer;" onclick="openOrderCashAdjustModal('${order.id}')" title="Costo de fabricación calculado desde el Catálogo Interno (clic para ajustar)">
+                    <span style="color:#f87171; font-size:12.5px; cursor:pointer;" onclick="openOrderCashAdjustModal('${order.id}')" title="Costo de fabricación calculado desde el Catálogo Interno${fin.extraCostTotal > 0 ? ' + Costo extra (' + (fin.extraCostDesc || 'Accesorios') + ': ' + fmtMoney(fin.extraCostTotal) + ')' : ''} (clic para ajustar)">
                         ${fmtMoney(fin.productionCost)} ${fin.isCustomCost ? '⚙️' : ''}
                     </span>
+                    ${fin.extraCostTotal > 0 ? `<span style="display:block; font-size:10px; color:#fbbf24;" title="${fin.extraCostDesc || 'Costo extra / accesorios'}">🧩 inc. ${fmtMoney(fin.extraCostTotal)} extra</span>` : ''}
                 </td>
                 <td style="text-align:right; white-space:nowrap;">
                     <strong style="color:${profitToDisplay >= 0 ? 'var(--success)' : '#f87171'}; font-size:13.5px;">${fmtMoney(profitToDisplay)}</strong>
@@ -6879,6 +7108,7 @@ function deductFilamentForOrder(order) {
 
     if (order.items && Array.isArray(order.items) && order.items.length > 0) {
         order.items.forEach(it => {
+            if (!it || it.isExtraCost || it.isPersonalization || it.isCustomOptional) return;
             const internalProd = (appState.internalProducts || []).find(p => p.title === it.title);
             const qty = it.quantity || 1;
             if (internalProd && internalProd.weightGrams) {
@@ -7054,6 +7284,840 @@ window.updateDashboardData = function () {
             });
         }
     }
+};
+
+// --- MÓDULO 6: CONTROL DE IMPRESORAS 3D (FLOTA, CUOTAS Y MANTENIMIENTO) ---
+let currentPrintersFilter = 'all';
+
+function getDefaultStudioPrinters() {
+    return [
+        {
+            id: 'printer_kobra3_1',
+            brand: 'Anycubic',
+            model: 'Kobra 3',
+            status: 'Disponible',
+            nozzle: '0.4 mm',
+            buildVolume: '250×250×260 mm • Multicolor',
+            arrivalLabel: 'En taller',
+            hoursUsed: 0,
+            maintIntervalHours: 250,
+            lastMaintHours: 0,
+            paymentType: 'paid',
+            totalCost: 0,
+            installmentsTotal: 1,
+            installmentsPaid: 1,
+            installmentAmount: 0,
+            notes: 'Equipo principal en producción.',
+            maintenanceLogs: []
+        },
+        {
+            id: 'printer_kobra3_v2',
+            brand: 'Anycubic',
+            model: 'Kobra 3 V2',
+            status: 'Disponible',
+            nozzle: '0.4 mm',
+            buildVolume: '250×250×260 mm • Multicolor',
+            arrivalLabel: 'En taller',
+            hoursUsed: 0,
+            maintIntervalHours: 250,
+            lastMaintHours: 0,
+            paymentType: 'paid',
+            totalCost: 0,
+            installmentsTotal: 1,
+            installmentsPaid: 1,
+            installmentAmount: 0,
+            notes: 'Segunda unidad operativa en taller.',
+            maintenanceLogs: []
+        },
+        {
+            id: 'printer_snapmaker_u1',
+            brand: 'Snapmaker',
+            model: 'U1',
+            status: 'Disponible',
+            nozzle: '0.4 mm',
+            buildVolume: 'Multicabezal / Alta velocidad',
+            arrivalLabel: 'En taller',
+            hoursUsed: 0,
+            maintIntervalHours: 250,
+            lastMaintHours: 0,
+            paymentType: 'installments',
+            totalCost: 0,
+            installmentsTotal: 12,
+            installmentsPaid: 1,
+            installmentAmount: 0,
+            notes: 'Financiada en 12 cuotas (1 cuota paga). Editá para cargar el valor mensual de la cuota.',
+            maintenanceLogs: []
+        },
+        {
+            id: 'printer_kobra_x_1',
+            brand: 'Anycubic',
+            model: 'Kobra X #1',
+            status: 'En Camino',
+            nozzle: '0.4 mm',
+            buildVolume: 'Nueva generación • Multicolor',
+            arrivalLabel: 'Llega en Enero',
+            hoursUsed: 0,
+            maintIntervalHours: 250,
+            lastMaintHours: 0,
+            paymentType: 'installments',
+            totalCost: 0,
+            installmentsTotal: 12,
+            installmentsPaid: 1,
+            installmentAmount: 0,
+            notes: 'Llega en Enero. Financiada en 12 cuotas (1 cuota paga).',
+            maintenanceLogs: []
+        },
+        {
+            id: 'printer_kobra_x_2',
+            brand: 'Anycubic',
+            model: 'Kobra X #2',
+            status: 'En Camino',
+            nozzle: '0.4 mm',
+            buildVolume: 'Nueva generación • Multicolor',
+            arrivalLabel: 'Llega en Enero',
+            hoursUsed: 0,
+            maintIntervalHours: 250,
+            lastMaintHours: 0,
+            paymentType: 'installments',
+            totalCost: 0,
+            installmentsTotal: 12,
+            installmentsPaid: 1,
+            installmentAmount: 0,
+            notes: 'Llega en Enero. Financiada en 12 cuotas (1 cuota paga).',
+            maintenanceLogs: []
+        }
+    ];
+}
+
+function ensureDefaultPrintersLoaded() {
+    if (!Array.isArray(appState.printers) || appState.printers.length === 0) {
+        appState.printers = getDefaultStudioPrinters();
+        saveStateToStorage();
+    }
+    return appState.printers;
+}
+
+function getPrinterFinanceSummary(p) {
+    if (!p) return { isInstallments: false, isFullyPaid: true, totalInst: 1, paidInst: 1, remainingInst: 0, instAmount: 0, totalAmount: 0, paidAmount: 0, remainingAmount: 0, pct: 100 };
+    const isInst = p.paymentType === 'installments';
+    if (!isInst) {
+        const total = Math.max(0, Number(p.totalCost || 0));
+        return {
+            isInstallments: false,
+            isFullyPaid: true,
+            totalInst: 1,
+            paidInst: 1,
+            remainingInst: 0,
+            instAmount: 0,
+            totalAmount: total,
+            paidAmount: total,
+            remainingAmount: 0,
+            pct: 100
+        };
+    }
+
+    const totalInst = Math.max(1, parseInt(p.installmentsTotal || 12, 10) || 12);
+    const paidInst = Math.min(totalInst, Math.max(0, parseInt(p.installmentsPaid ?? 0, 10) || 0));
+    const remainingInst = Math.max(0, totalInst - paidInst);
+    const instAmount = Math.max(0, Number(p.installmentAmount || 0));
+    const totalAmount = instAmount > 0 ? (instAmount * totalInst) : Math.max(0, Number(p.totalCost || 0));
+    const paidAmount = instAmount > 0 ? (instAmount * paidInst) : (totalInst > 0 ? (totalAmount * (paidInst / totalInst)) : 0);
+    const remainingAmount = Math.max(0, totalAmount - paidAmount);
+    const pct = Math.min(100, Math.round((paidInst / totalInst) * 100));
+
+    return {
+        isInstallments: true,
+        isFullyPaid: remainingInst === 0,
+        totalInst,
+        paidInst,
+        remainingInst,
+        instAmount: Number(instAmount.toFixed(2)),
+        totalAmount: Number(totalAmount.toFixed(2)),
+        paidAmount: Number(paidAmount.toFixed(2)),
+        remainingAmount: Number(remainingAmount.toFixed(2)),
+        pct
+    };
+}
+
+function getPrinterStatusPillStyle(status) {
+    switch (status) {
+        case 'Imprimiendo':
+            return 'background: rgba(249, 115, 22, 0.16); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.4);';
+        case 'En Camino':
+            return 'background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4);';
+        case 'Mantenimiento':
+            return 'background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);';
+        case 'Pausada':
+            return 'background: rgba(148, 163, 184, 0.16); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.35);';
+        case 'Disponible':
+        default:
+            return 'background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4);';
+    }
+}
+
+window.setPrintersFilter = function (filterVal) {
+    currentPrintersFilter = filterVal || 'all';
+    document.querySelectorAll('[id^="filter-printer-"]').forEach(btn => btn.classList.remove('active'));
+    const activeBtn = document.getElementById(`filter-printer-${currentPrintersFilter}`);
+    if (activeBtn) activeBtn.classList.add('active');
+    renderPrintersModule();
+};
+
+window.renderPrintersModule = function () {
+    const grid = document.getElementById('printers-grid');
+    const instTbody = document.getElementById('printers-installments-tbody');
+    if (!grid) return;
+
+    const printers = ensureDefaultPrintersLoaded();
+    const fmtMoney = (n) => `$ ${Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    // 1. KPIs & Counters
+    let activeCount = 0;
+    let incomingCount = 0;
+    let installmentsActiveCount = 0;
+    let fullyPaidCount = 0;
+    let monthlyCommitment = 0;
+    let totalRemainingDebt = 0;
+    let totalPaidSoFar = 0;
+    let totalHours = 0;
+    let maintAlertsCount = 0;
+
+    printers.forEach(p => {
+        const fin = getPrinterFinanceSummary(p);
+        if (p.status === 'En Camino') incomingCount++;
+        else activeCount++;
+
+        if (fin.isInstallments && !fin.isFullyPaid) {
+            installmentsActiveCount++;
+            monthlyCommitment += fin.instAmount;
+        } else {
+            fullyPaidCount++;
+        }
+
+        totalRemainingDebt += fin.remainingAmount;
+        totalPaidSoFar += fin.paidAmount;
+
+        const hrs = Math.max(0, Number(p.hoursUsed || 0));
+        totalHours += hrs;
+        const interval = Math.max(20, Number(p.maintIntervalHours || 250));
+        const sinceLast = hrs - Math.max(0, Number(p.lastMaintHours || 0));
+        if (p.status !== 'En Camino' && sinceLast >= interval) {
+            maintAlertsCount++;
+        }
+    });
+
+    const setEl = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    setEl('printers-kpi-total', `${printers.length} equipos`);
+    setEl('printers-kpi-total-sub', `🟢 ${activeCount} en taller • 📦 ${incomingCount} en camino`);
+
+    setEl('printers-kpi-monthly', fmtMoney(monthlyCommitment));
+    setEl('printers-kpi-monthly-sub', installmentsActiveCount > 0
+        ? `${installmentsActiveCount} equipo(s) con cuotas activas`
+        : 'Sin cuotas pendientes este mes');
+
+    setEl('printers-kpi-remaining', fmtMoney(totalRemainingDebt));
+    setEl('printers-kpi-remaining-sub', `Ya abonado en equipos: ${fmtMoney(totalPaidSoFar)}`);
+
+    setEl('printers-kpi-hours', `${totalHours.toLocaleString('es-AR')} hs`);
+    setEl('printers-kpi-hours-sub', maintAlertsCount > 0
+        ? `⚠️ ${maintAlertsCount} equipo(s) requieren mantenimiento`
+        : '✅ Todos los equipos al día');
+
+    setEl('count-printers-all', printers.length);
+    setEl('count-printers-active', activeCount);
+    setEl('count-printers-incoming', incomingCount);
+    setEl('count-printers-installments', installmentsActiveCount);
+    setEl('count-printers-paid', fullyPaidCount);
+
+    // 2. Filter printers
+    const filtered = printers.filter(p => {
+        const fin = getPrinterFinanceSummary(p);
+        if (currentPrintersFilter === 'active') return p.status !== 'En Camino';
+        if (currentPrintersFilter === 'incoming') return p.status === 'En Camino';
+        if (currentPrintersFilter === 'installments') return fin.isInstallments && !fin.isFullyPaid;
+        if (currentPrintersFilter === 'paid') return fin.isFullyPaid;
+        return true;
+    });
+
+    // 3. Render visual printer cards
+    grid.innerHTML = '';
+    if (filtered.length === 0) {
+        grid.innerHTML = `
+            <div style="grid-column: 1 / -1; text-align:center; color:var(--text-secondary); padding:34px; border:1px dashed var(--border-color); border-radius:10px;">
+                No hay impresoras en el filtro seleccionado.
+            </div>
+        `;
+    } else {
+        const statusOptions = [
+            { val: 'Disponible', label: '🟢 Disponible' },
+            { val: 'Imprimiendo', label: '🔥 Imprimiendo' },
+            { val: 'En Camino', label: '📦 En Camino' },
+            { val: 'Mantenimiento', label: '🔧 Mantenimiento' },
+            { val: 'Pausada', label: '⏸️ Pausada' }
+        ];
+
+        filtered.forEach(p => {
+            const fin = getPrinterFinanceSummary(p);
+            const hrs = Math.max(0, Number(p.hoursUsed || 0));
+            const interval = Math.max(20, Number(p.maintIntervalHours || 250));
+            const lastMaint = Math.max(0, Number(p.lastMaintHours || 0));
+            const hoursSinceMaint = Math.max(0, hrs - lastMaint);
+            const maintDue = p.status !== 'En Camino' && hoursSinceMaint >= interval;
+            const maintLogsCount = Array.isArray(p.maintenanceLogs) ? p.maintenanceLogs.length : 0;
+
+            let statusSelectHtml = `<select onchange="updatePrinterStatus('${p.id}', this.value)" style="padding: 4px 9px; font-size: 11.5px; font-weight: 700; width: auto; border-radius: 999px; cursor: pointer; outline: none; ${getPrinterStatusPillStyle(p.status)}">`;
+            statusOptions.forEach(opt => {
+                statusSelectHtml += `<option value="${opt.val}" ${p.status === opt.val ? 'selected' : ''} style="background:#0f172a; color:white;">${opt.label}</option>`;
+            });
+            statusSelectHtml += `</select>`;
+
+            let financeBlockHtml = '';
+            if (fin.isFullyPaid && !fin.isInstallments) {
+                financeBlockHtml = `
+                    <div style="background: rgba(16, 185, 129, 0.09); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 9px 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                        <div>
+                            <strong style="font-size: 12px; color: #34d399; display: block;">✅ Pagada 100%</strong>
+                            <span style="font-size: 11px; color: var(--text-secondary);">Sin deuda ni cuotas pendientes</span>
+                        </div>
+                        ${fin.totalAmount > 0 ? `<strong style="font-size: 13px; color: var(--text-primary);">${fmtMoney(fin.totalAmount)}</strong>` : ''}
+                    </div>
+                `;
+            } else {
+                const barColor = fin.isFullyPaid ? '#10b981' : 'linear-gradient(90deg, #a855f7, #38bdf8)';
+                const missingPriceHint = fin.instAmount <= 0
+                    ? `<span style="color:#fbbf24; font-size:11px; cursor:pointer; text-decoration:underline;" onclick="openPrinterModal('${p.id}')">⚠️ Cargar valor de cuota</span>`
+                    : `<strong style="color:#c084fc; font-size:12.5px;">${fmtMoney(fin.instAmount)} / mes</strong>`;
+
+                financeBlockHtml = `
+                    <div style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.32); border-radius: 8px; padding: 10px 11px; display: flex; flex-direction: column; gap: 7px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <strong style="font-size: 12px; color: ${fin.isFullyPaid ? '#34d399' : '#e9d5ff'};">
+                                ${fin.isFullyPaid ? '✅ Plan Completado' : `💳 Cuota ${fin.paidInst} de ${fin.totalInst}`}
+                            </strong>
+                            ${missingPriceHint}
+                        </div>
+                        <div style="width: 100%; height: 7px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden;">
+                            <div style="width: ${fin.pct}%; height: 100%; background: ${barColor}; border-radius: 999px; transition: width 0.3s;"></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-secondary); flex-wrap: wrap; gap: 6px;">
+                            <span>Faltan: <strong style="color:${fin.remainingInst > 0 ? '#fbbf24' : '#34d399'};">${fin.remainingInst} cuota(s)</strong> (${fin.pct}%)</span>
+                            ${fin.remainingAmount > 0 ? `<span>Resta: <strong style="color:#fbbf24;">${fmtMoney(fin.remainingAmount)}</strong></span>` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+
+            const borderColor = p.status === 'En Camino'
+                ? 'rgba(56, 189, 248, 0.4)'
+                : (maintDue ? 'rgba(245, 158, 11, 0.55)' : 'var(--border-color)');
+
+            const card = document.createElement('div');
+            card.style.cssText = `background: rgba(15, 18, 25, 0.82); border: 1px solid ${borderColor}; border-radius: 12px; padding: 15px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;`;
+            card.innerHTML = `
+                <!-- Header -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
+                    <div style="min-width: 0;">
+                        <span style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: #38bdf8; font-weight: 700;">${p.brand || 'Impresora 3D'}</span>
+                        <h3 style="margin: 2px 0 3px 0; font-size: 16.5px; color: white;">${p.model || 'Sin nombre'}</h3>
+                        <div style="font-size: 11.5px; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 8px;">
+                            ${p.nozzle ? `<span>🔩 ${p.nozzle}</span>` : ''}
+                            ${p.buildVolume ? `<span>📐 ${p.buildVolume}</span>` : ''}
+                            ${p.arrivalLabel ? `<span>📅 ${p.arrivalLabel}</span>` : ''}
+                        </div>
+                    </div>
+                    <div style="flex-shrink: 0;">
+                        ${statusSelectHtml}
+                    </div>
+                </div>
+
+                <!-- Pago / Cuotas -->
+                ${financeBlockHtml}
+
+                <!-- Horas de Uso y Mantenimiento -->
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(10,12,16,0.6); border: 1px solid ${maintDue ? 'rgba(245,158,11,0.45)' : 'var(--border-color)'}; border-radius: 8px; padding: 8px 10px; font-size: 11.5px;">
+                    <div>
+                        <span style="color: var(--text-secondary);">⏱️ Uso:</span>
+                        <strong style="color: white; margin-left: 3px;">${hrs} hs</strong>
+                        <span style="color: ${maintDue ? '#fbbf24' : 'var(--text-secondary)'}; margin-left: 8px;">
+                            ${maintDue ? `⚠️ Mant. recomendado (${hoursSinceMaint}/${interval}h)` : `🔧 Mant: ${hoursSinceMaint}/${interval}h`}
+                        </span>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="quickAddPrinterHours('${p.id}')"
+                        style="width: auto; padding: 3px 8px; font-size: 11px;" title="Sumar horas de impresión">
+                        + hs
+                    </button>
+                </div>
+
+                ${p.notes ? `<div style="font-size: 11.5px; color: var(--text-secondary); background: rgba(255,255,255,0.03); border-radius: 6px; padding: 6px 9px;">📝 ${p.notes}</div>` : ''}
+
+                <!-- Acciones -->
+                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
+                    <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                        ${fin.isInstallments && !fin.isFullyPaid ? `
+                            <button type="button" class="btn btn-primary btn-small" onclick="openPrinterInstallmentModal('${p.id}')"
+                                style="width: auto; padding: 5px 10px; font-size: 11.5px; background: linear-gradient(135deg, #8b5cf6, #0ea5e9); border: none;">
+                                💳 Pagar Cuota ${fin.paidInst + 1}
+                            </button>
+                        ` : ''}
+                        ${fin.isInstallments && fin.paidInst > 0 ? `
+                            <button type="button" class="btn btn-secondary btn-small" onclick="undoPrinterInstallmentPayment('${p.id}')"
+                                style="width: auto; padding: 5px 8px; font-size: 11px;" title="Deshacer última cuota marcada">
+                                ↩️
+                            </button>
+                        ` : ''}
+                        <button type="button" class="btn btn-secondary btn-small" onclick="openPrinterMaintenanceModal('${p.id}')"
+                            style="width: auto; padding: 5px 9px; font-size: 11.5px; color: #38bdf8; border-color: rgba(56,189,248,0.3);">
+                            🔧 Mant. (${maintLogsCount})
+                        </button>
+                    </div>
+                    <div style="display: flex; gap: 5px; margin-left: auto;">
+                        <button type="button" class="btn btn-secondary btn-small" onclick="openPrinterModal('${p.id}')"
+                            style="width: auto; padding: 5px 8px; font-size: 11.5px;" title="Editar impresora y cuotas">
+                            ✏️
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-small" onclick="deletePrinter('${p.id}')"
+                            style="width: auto; padding: 5px 8px; font-size: 11.5px; color: var(--danger); border-color: rgba(239,68,68,0.25);" title="Eliminar impresora">
+                            🗑️
+                        </button>
+                    </div>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    // 4. Render Consolidated Installments Table
+    if (instTbody) {
+        const financedPrinters = printers.filter(p => p.paymentType === 'installments');
+        instTbody.innerHTML = '';
+
+        if (financedPrinters.length === 0) {
+            instTbody.innerHTML = `
+                <tr>
+                    <td colspan="7" style="text-align:center;color:var(--text-secondary);padding:20px;">
+                        🎉 Todas tus impresoras están pagadas al 100%.
+                    </td>
+                </tr>
+            `;
+        } else {
+            let sumMonthly = 0;
+            let sumPaid = 0;
+            let sumRemaining = 0;
+
+            financedPrinters.forEach(p => {
+                const fin = getPrinterFinanceSummary(p);
+                if (!fin.isFullyPaid) sumMonthly += fin.instAmount;
+                sumPaid += fin.paidAmount;
+                sumRemaining += fin.remainingAmount;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <strong style="color: white;">${p.brand} ${p.model}</strong>
+                        ${p.arrivalLabel ? `<span style="display:block; font-size:11px; color:var(--text-secondary);">📅 ${p.arrivalLabel}</span>` : ''}
+                    </td>
+                    <td style="text-align:center;">
+                        <span style="padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; ${getPrinterStatusPillStyle(p.status)}">${p.status}</span>
+                    </td>
+                    <td style="text-align:center;">
+                        <strong style="color: ${fin.isFullyPaid ? '#34d399' : '#c084fc'};">${fin.paidInst} / ${fin.totalInst}</strong>
+                        <span style="display:block; font-size:10.5px; color:var(--text-secondary);">Faltan ${fin.remainingInst} (${fin.pct}%)</span>
+                    </td>
+                    <td style="text-align:right; font-weight:700; color:#c084fc;">
+                        ${fin.instAmount > 0 ? fmtMoney(fin.instAmount) : `<span style="color:#fbbf24; font-size:11.5px; cursor:pointer; text-decoration:underline;" onclick="openPrinterModal('${p.id}')">Cargar monto</span>`}
+                    </td>
+                    <td style="text-align:right; color:#34d399; font-weight:600;">${fmtMoney(fin.paidAmount)}</td>
+                    <td style="text-align:right; color:${fin.remainingAmount > 0 ? '#fbbf24' : '#34d399'}; font-weight:700;">${fmtMoney(fin.remainingAmount)}</td>
+                    <td style="text-align:center;">
+                        ${!fin.isFullyPaid
+                            ? `<button type="button" class="btn btn-secondary btn-small" onclick="openPrinterInstallmentModal('${p.id}')" style="width:auto; padding:4px 10px; font-size:11px; color:#c084fc; border-color:rgba(168,85,247,0.4);">💳 Pagar #${fin.paidInst + 1}</button>`
+                            : `<span style="color:#34d399; font-weight:700; font-size:11.5px;">✅ Saldada</span>`
+                        }
+                    </td>
+                `;
+                instTbody.appendChild(tr);
+            });
+
+            const totalRow = document.createElement('tr');
+            totalRow.style.background = 'rgba(168, 85, 247, 0.08)';
+            totalRow.innerHTML = `
+                <td colspan="3"><strong>TOTAL FINANCIACIÓN ACTIVA</strong></td>
+                <td style="text-align:right;"><strong style="color:#c084fc;">${fmtMoney(sumMonthly)} / mes</strong></td>
+                <td style="text-align:right;"><strong style="color:#34d399;">${fmtMoney(sumPaid)}</strong></td>
+                <td style="text-align:right;"><strong style="color:#fbbf24;">${fmtMoney(sumRemaining)}</strong></td>
+                <td></td>
+            `;
+            instTbody.appendChild(totalRow);
+        }
+    }
+};
+
+window.updatePrinterStatus = function (id, newStatus) {
+    const printers = ensureDefaultPrintersLoaded();
+    const p = printers.find(x => x.id === id);
+    if (!p) return;
+    p.status = newStatus;
+    if (newStatus !== 'En Camino' && p.arrivalLabel && p.arrivalLabel.toLowerCase().includes('llega')) {
+        p.arrivalLabel = 'En taller';
+    }
+    saveStateToStorage();
+    renderPrintersModule();
+    showToast(`🖨️ ${p.brand} ${p.model}: estado actualizado a "${newStatus}".`);
+};
+
+window.quickAddPrinterHours = function (id) {
+    const printers = ensureDefaultPrintersLoaded();
+    const p = printers.find(x => x.id === id);
+    if (!p) return;
+    const raw = prompt(`¿Cuántas horas de impresión querés sumar a ${p.brand} ${p.model}? (Actual: ${p.hoursUsed || 0} hs)`, '5');
+    if (raw === null) return;
+    const add = parseFloat(raw.replace(',', '.'));
+    if (isNaN(add)) return;
+    p.hoursUsed = Math.max(0, Number(((Number(p.hoursUsed) || 0) + add).toFixed(1)));
+    saveStateToStorage();
+    renderPrintersModule();
+    showToast(`⏱️ ${p.brand} ${p.model}: ahora tiene ${p.hoursUsed} hs registradas.`);
+};
+
+window.openPrinterModal = function (printerId) {
+    const modal = document.getElementById('modal-printer');
+    if (!modal) return;
+    const printers = ensureDefaultPrintersLoaded();
+    const existing = printerId ? printers.find(x => x.id === printerId) : null;
+
+    document.getElementById('printer-edit-id').value = existing ? existing.id : '';
+    document.getElementById('modal-printer-title').textContent = existing
+        ? `✏️ Editar ${existing.brand} ${existing.model}`
+        : '🖨️ Registrar Nueva Impresora 3D';
+    document.getElementById('btn-save-printer').textContent = existing ? 'Guardar Cambios' : 'Guardar Impresora';
+
+    document.getElementById('printer-brand').value = existing ? (existing.brand || '') : '';
+    document.getElementById('printer-model').value = existing ? (existing.model || '') : '';
+    document.getElementById('printer-status').value = existing ? (existing.status || 'Disponible') : 'Disponible';
+    document.getElementById('printer-nozzle').value = existing ? (existing.nozzle || '0.4 mm') : '0.4 mm';
+    document.getElementById('printer-build-vol').value = existing ? (existing.buildVolume || '') : '';
+    document.getElementById('printer-arrival-label').value = existing ? (existing.arrivalLabel || 'En taller') : 'En taller';
+    document.getElementById('printer-hours').value = existing ? (existing.hoursUsed || 0) : 0;
+    document.getElementById('printer-maint-interval').value = existing ? (existing.maintIntervalHours || 250) : 250;
+    document.getElementById('printer-payment-type').value = existing ? (existing.paymentType || 'paid') : 'paid';
+    document.getElementById('printer-total-cost').value = existing ? (existing.totalCost || 0) : 0;
+    document.getElementById('printer-inst-total').value = existing ? (existing.installmentsTotal || 12) : 12;
+    document.getElementById('printer-inst-paid').value = existing ? (existing.installmentsPaid ?? 0) : 0;
+    document.getElementById('printer-inst-amount').value = existing ? (existing.installmentAmount || 0) : 0;
+    document.getElementById('printer-notes').value = existing ? (existing.notes || '') : '';
+
+    onPrinterPaymentTypeChange();
+    modal.classList.add('active');
+};
+
+window.closePrinterModal = function () {
+    const modal = document.getElementById('modal-printer');
+    if (modal) modal.classList.remove('active');
+};
+
+window.onPrinterStatusModalChange = function () {
+    const status = document.getElementById('printer-status')?.value;
+    const lbl = document.getElementById('printer-arrival-date-lbl');
+    if (lbl) {
+        lbl.textContent = status === 'En Camino' ? '📦 Fecha Estimada Llegada' : '📅 Fecha Llegada / Compra';
+    }
+};
+
+window.onPrinterPaymentTypeChange = function () {
+    const payType = document.getElementById('printer-payment-type')?.value || 'paid';
+    const paidBox = document.getElementById('printer-paid-total-box');
+    const instBox = document.getElementById('printer-installments-box');
+    if (paidBox) paidBox.style.display = payType === 'paid' ? 'block' : 'none';
+    if (instBox) instBox.style.display = payType === 'installments' ? 'block' : 'none';
+    if (payType === 'installments') updatePrinterInstallmentModalPreview();
+};
+
+window.updatePrinterInstallmentModalPreview = function () {
+    const totalInst = Math.max(1, parseInt(document.getElementById('printer-inst-total')?.value || 12, 10) || 12);
+    const paidInst = Math.min(totalInst, Math.max(0, parseInt(document.getElementById('printer-inst-paid')?.value || 0, 10) || 0));
+    const instAmt = Math.max(0, parseFloat(document.getElementById('printer-inst-amount')?.value || 0) || 0);
+    const totalFin = totalInst * instAmt;
+    const remainingFin = Math.max(0, totalInst - paidInst) * instAmt;
+    const bar = document.getElementById('printer-inst-preview-bar');
+    if (bar) {
+        const fmt = (n) => `$ ${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        bar.innerHTML = `
+            <span>Total financiado (${totalInst} ctas): <strong style="color:white;">${fmt(totalFin)}</strong></span>
+            <span>Restan ${Math.max(0, totalInst - paidInst)} ctas: <strong style="color:#fbbf24;">${fmt(remainingFin)}</strong></span>
+        `;
+    }
+};
+
+window.savePrinterModal = function () {
+    const brand = (document.getElementById('printer-brand')?.value || '').trim();
+    const model = (document.getElementById('printer-model')?.value || '').trim();
+    if (!brand || !model) {
+        alert('Por favor ingresa la Marca y el Modelo de la impresora.');
+        return;
+    }
+
+    const editId = (document.getElementById('printer-edit-id')?.value || '').trim();
+    const status = document.getElementById('printer-status')?.value || 'Disponible';
+    const nozzle = (document.getElementById('printer-nozzle')?.value || '').trim();
+    const buildVolume = (document.getElementById('printer-build-vol')?.value || '').trim();
+    const arrivalLabel = (document.getElementById('printer-arrival-label')?.value || '').trim();
+    const hoursUsed = Math.max(0, parseFloat(document.getElementById('printer-hours')?.value || 0) || 0);
+    const maintIntervalHours = Math.max(20, parseInt(document.getElementById('printer-maint-interval')?.value || 250, 10) || 250);
+    const paymentType = document.getElementById('printer-payment-type')?.value || 'paid';
+    const totalCost = Math.max(0, parseFloat(document.getElementById('printer-total-cost')?.value || 0) || 0);
+    const installmentsTotal = Math.max(1, parseInt(document.getElementById('printer-inst-total')?.value || 12, 10) || 12);
+    const installmentsPaid = Math.min(installmentsTotal, Math.max(0, parseInt(document.getElementById('printer-inst-paid')?.value || 0, 10) || 0));
+    const installmentAmount = Math.max(0, parseFloat(document.getElementById('printer-inst-amount')?.value || 0) || 0);
+    const notes = (document.getElementById('printer-notes')?.value || '').trim();
+
+    const printers = ensureDefaultPrintersLoaded();
+    if (editId) {
+        const existing = printers.find(x => x.id === editId);
+        if (existing) {
+            existing.brand = brand;
+            existing.model = model;
+            existing.status = status;
+            existing.nozzle = nozzle;
+            existing.buildVolume = buildVolume;
+            existing.arrivalLabel = arrivalLabel;
+            existing.hoursUsed = hoursUsed;
+            existing.maintIntervalHours = maintIntervalHours;
+            existing.paymentType = paymentType;
+            existing.totalCost = paymentType === 'installments' ? (installmentsTotal * installmentAmount) : totalCost;
+            existing.installmentsTotal = paymentType === 'installments' ? installmentsTotal : 1;
+            existing.installmentsPaid = paymentType === 'installments' ? installmentsPaid : 1;
+            existing.installmentAmount = paymentType === 'installments' ? installmentAmount : 0;
+            existing.notes = notes;
+        }
+        showToast(`✅ ${brand} ${model} actualizada.`);
+    } else {
+        printers.push({
+            id: `printer_${Date.now()}`,
+            brand,
+            model,
+            status,
+            nozzle,
+            buildVolume,
+            arrivalLabel,
+            hoursUsed,
+            maintIntervalHours,
+            lastMaintHours: hoursUsed,
+            paymentType,
+            totalCost: paymentType === 'installments' ? (installmentsTotal * installmentAmount) : totalCost,
+            installmentsTotal: paymentType === 'installments' ? installmentsTotal : 1,
+            installmentsPaid: paymentType === 'installments' ? installmentsPaid : 1,
+            installmentAmount: paymentType === 'installments' ? installmentAmount : 0,
+            notes,
+            maintenanceLogs: []
+        });
+        showToast(`🖨️ ${brand} ${model} agregada a tu flota.`);
+    }
+
+    saveStateToStorage();
+    renderPrintersModule();
+    closePrinterModal();
+};
+
+window.deletePrinter = function (id) {
+    const printers = ensureDefaultPrintersLoaded();
+    const p = printers.find(x => x.id === id);
+    if (!p) return;
+    if (!confirm(`¿Seguro que deseas eliminar "${p.brand} ${p.model}" de tu listado de impresoras?`)) return;
+    appState.printers = printers.filter(x => x.id !== id);
+    saveStateToStorage();
+    renderPrintersModule();
+    showToast('Impresora eliminada.');
+};
+
+window.openPrinterInstallmentModal = function (id) {
+    const printers = ensureDefaultPrintersLoaded();
+    const p = printers.find(x => x.id === id);
+    if (!p) return;
+    const fin = getPrinterFinanceSummary(p);
+    if (fin.isFullyPaid) {
+        showToast('Esta impresora ya tiene todas las cuotas pagas.');
+        return;
+    }
+
+    const modal = document.getElementById('modal-printer-installment');
+    if (!modal) return;
+    document.getElementById('inst-pay-printer-id').value = p.id;
+    document.getElementById('inst-pay-printer-name').textContent = `${p.brand} ${p.model}`;
+    document.getElementById('inst-pay-progress-text').textContent = `Registrando cuota #${fin.paidInst + 1} de ${fin.totalInst} (quedarán ${Math.max(0, fin.remainingInst - 1)} pendientes)`;
+    document.getElementById('inst-pay-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('inst-pay-amount').value = fin.instAmount > 0 ? fin.instAmount.toFixed(2) : '';
+    document.getElementById('inst-pay-add-to-cash').checked = fin.instAmount > 0;
+    modal.classList.add('active');
+};
+
+window.closePrinterInstallmentModal = function () {
+    const modal = document.getElementById('modal-printer-installment');
+    if (modal) modal.classList.remove('active');
+};
+
+window.confirmPrinterInstallmentPayment = function () {
+    const id = document.getElementById('inst-pay-printer-id')?.value;
+    const printers = ensureDefaultPrintersLoaded();
+    const p = printers.find(x => x.id === id);
+    if (!p) return;
+
+    const totalInst = Math.max(1, parseInt(p.installmentsTotal || 12, 10) || 12);
+    const nextPaid = Math.min(totalInst, (parseInt(p.installmentsPaid || 0, 10) || 0) + 1);
+    const payDate = document.getElementById('inst-pay-date')?.value || new Date().toISOString().split('T')[0];
+    const payAmount = Math.max(0, parseFloat(document.getElementById('inst-pay-amount')?.value || 0) || 0);
+    const addToCash = document.getElementById('inst-pay-add-to-cash')?.checked === true;
+
+    p.installmentsPaid = nextPaid;
+    if (payAmount > 0 && !(Number(p.installmentAmount) > 0)) {
+        p.installmentAmount = Number(payAmount.toFixed(2));
+        p.totalCost = Number((payAmount * totalInst).toFixed(2));
+    }
+
+    if (addToCash && payAmount > 0) {
+        if (!Array.isArray(appState.cashMovements)) appState.cashMovements = [];
+        appState.cashMovements.unshift({
+            id: `cmov_inst_${Date.now()}`,
+            type: 'expense',
+            date: payDate,
+            category: 'Cuotas Impresoras',
+            description: `Cuota ${nextPaid}/${totalInst} — ${p.brand} ${p.model}`,
+            amount: Number(payAmount.toFixed(2))
+        });
+    }
+
+    saveStateToStorage();
+    renderPrintersModule();
+    if (typeof renderCashModule === 'function') renderCashModule();
+    closePrinterInstallmentModal();
+    showToast(`✅ Cuota ${nextPaid}/${totalInst} de ${p.brand} ${p.model} registrada.${addToCash && payAmount > 0 ? ' (Cargada en Caja)' : ''}`);
+};
+
+window.undoPrinterInstallmentPayment = function (id) {
+    const printers = ensureDefaultPrintersLoaded();
+    const p = printers.find(x => x.id === id);
+    if (!p) return;
+    const cur = parseInt(p.installmentsPaid || 0, 10) || 0;
+    if (cur <= 0) return;
+    if (!confirm(`¿Deshacer la cuota #${cur} de ${p.brand} ${p.model} y volver a ${cur - 1}/${p.installmentsTotal}?`)) return;
+    p.installmentsPaid = cur - 1;
+    saveStateToStorage();
+    renderPrintersModule();
+    showToast(`↩️ Cuotas pagas de ${p.brand} ${p.model}: ${p.installmentsPaid}/${p.installmentsTotal}.`);
+};
+
+window.openPrinterMaintenanceModal = function (id) {
+    const printers = ensureDefaultPrintersLoaded();
+    const p = printers.find(x => x.id === id);
+    if (!p) return;
+
+    const modal = document.getElementById('modal-printer-maintenance');
+    if (!modal) return;
+    document.getElementById('maint-printer-id').value = p.id;
+    document.getElementById('maint-modal-title').textContent = `🔧 Mantenimiento — ${p.brand} ${p.model}`;
+    document.getElementById('maint-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('maint-type').value = 'Limpieza / Lubricación';
+    document.getElementById('maint-cost').value = '0';
+    document.getElementById('maint-desc').value = '';
+    document.getElementById('maint-add-to-cash').checked = true;
+
+    renderPrinterMaintenanceHistory(p);
+    modal.classList.add('active');
+};
+
+window.closePrinterMaintenanceModal = function () {
+    const modal = document.getElementById('modal-printer-maintenance');
+    if (modal) modal.classList.remove('active');
+};
+
+function renderPrinterMaintenanceHistory(printer) {
+    const listEl = document.getElementById('maint-history-list');
+    if (!listEl) return;
+    const logs = Array.isArray(printer.maintenanceLogs) ? printer.maintenanceLogs : [];
+    if (logs.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center; color:var(--text-secondary); font-size:12px; padding:16px; border:1px dashed var(--border-color); border-radius:8px;">Todavía no hay mantenimientos registrados para este equipo.</div>`;
+        return;
+    }
+
+    listEl.innerHTML = '';
+    logs.forEach(log => {
+        const div = document.createElement('div');
+        div.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; background:rgba(10,12,16,0.55); border:1px solid var(--border-color); border-radius:8px;';
+        div.innerHTML = `
+            <div style="min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                    <span style="font-size:11px; color:var(--text-secondary);">📅 ${formatDateDisplay(log.date)}</span>
+                    <span style="font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(56,189,248,0.14); color:#38bdf8; font-weight:700;">${log.type}</span>
+                    ${log.hoursAtMaint ? `<span style="font-size:10.5px; color:var(--text-secondary);">⏱️ ${log.hoursAtMaint} hs</span>` : ''}
+                </div>
+                <strong style="font-size:12.5px; color:white; display:block; margin-top:3px;">${log.description}</strong>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                ${Number(log.cost) > 0 ? `<strong style="font-size:12.5px; color:#f87171;">$ ${Number(log.cost).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>` : ''}
+                <button type="button" class="btn btn-secondary btn-small" onclick="deletePrinterMaintenanceLog('${printer.id}', '${log.id}')" style="width:auto; padding:3px 7px; font-size:11px; color:var(--danger); border-color:rgba(239,68,68,0.25);">🗑️</button>
+            </div>
+        `;
+        listEl.appendChild(div);
+    });
+}
+
+window.savePrinterMaintenanceLog = function () {
+    const printerId = document.getElementById('maint-printer-id')?.value;
+    const printers = ensureDefaultPrintersLoaded();
+    const p = printers.find(x => x.id === printerId);
+    if (!p) return;
+
+    const date = document.getElementById('maint-date')?.value || new Date().toISOString().split('T')[0];
+    const type = document.getElementById('maint-type')?.value || 'Mantenimiento';
+    const cost = Math.max(0, parseFloat(document.getElementById('maint-cost')?.value || 0) || 0);
+    const description = (document.getElementById('maint-desc')?.value || '').trim();
+    const addToCash = document.getElementById('maint-add-to-cash')?.checked === true;
+
+    if (!description) {
+        alert('Por favor escribí una breve descripción del mantenimiento o repuesto.');
+        return;
+    }
+
+    if (!Array.isArray(p.maintenanceLogs)) p.maintenanceLogs = [];
+    p.maintenanceLogs.unshift({
+        id: `maint_${Date.now()}`,
+        date,
+        type,
+        description,
+        cost: Number(cost.toFixed(2)),
+        hoursAtMaint: Number(p.hoursUsed || 0)
+    });
+    p.lastMaintHours = Number(p.hoursUsed || 0);
+
+    if (addToCash && cost > 0) {
+        if (!Array.isArray(appState.cashMovements)) appState.cashMovements = [];
+        appState.cashMovements.unshift({
+            id: `cmov_maint_${Date.now()}`,
+            type: 'expense',
+            date,
+            category: 'Mantenimiento / Repuestos',
+            description: `${p.brand} ${p.model}: ${description}`,
+            amount: Number(cost.toFixed(2))
+        });
+    }
+
+    saveStateToStorage();
+    renderPrinterMaintenanceHistory(p);
+    renderPrintersModule();
+    if (typeof renderCashModule === 'function') renderCashModule();
+    document.getElementById('maint-desc').value = '';
+    document.getElementById('maint-cost').value = '0';
+    showToast(`🔧 Mantenimiento registrado para ${p.brand} ${p.model}.`);
+};
+
+window.deletePrinterMaintenanceLog = function (printerId, logId) {
+    const printers = ensureDefaultPrintersLoaded();
+    const p = printers.find(x => x.id === printerId);
+    if (!p || !Array.isArray(p.maintenanceLogs)) return;
+    if (!confirm('¿Eliminar este registro de mantenimiento?')) return;
+    p.maintenanceLogs = p.maintenanceLogs.filter(l => l.id !== logId);
+    saveStateToStorage();
+    renderPrinterMaintenanceHistory(p);
+    renderPrintersModule();
 };
 
 // Automatically run auth check on startup

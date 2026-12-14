@@ -11,72 +11,6 @@
 
 <body>
 
-    <!-- --- AUTHENTICATION & LOGIN SCREEN --- -->
-    <div id="login-screen" class="login-screen-wrapper">
-        <div class="login-card animate-fade">
-            <div class="login-header">
-                <img src="logo.jpg" alt="JF 3D Studio" class="login-logo-img">
-                <h2>JF 3D Studio</h2>
-                <p>Sistema de Gestión y Costos</p>
-            </div>
-
-            <!-- Auth Mode Switcher (Tabs) -->
-            <div class="auth-tabs">
-                <button type="button" class="auth-tab-btn active" id="tab-auth-login" onclick="switchAuthTab('login')">
-                    Iniciar Sesión
-                </button>
-                <button type="button" class="auth-tab-btn" id="tab-auth-register" onclick="switchAuthTab('register')">
-                    Registrarse
-                </button>
-            </div>
-
-            <form id="form-auth" onsubmit="handleAuthSubmit(event)">
-                <div id="auth-alert" class="auth-alert" style="display: none;"></div>
-
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label for="auth-email">Correo Electrónico</label>
-                    <input type="email" id="auth-email" placeholder="usuario@jf3d.com" required autocomplete="email">
-                </div>
-
-                <div class="form-group" style="margin-bottom: 18px;">
-                    <label for="auth-password">Contraseña</label>
-                    <div style="position: relative;">
-                        <input type="password" id="auth-password" placeholder="••••••••" required
-                            autocomplete="current-password">
-                        <button type="button" class="btn-toggle-password"
-                            onclick="togglePasswordVisibility('auth-password')" tabindex="-1">
-                            👁️
-                        </button>
-                    </div>
-                </div>
-
-                <div id="register-password-confirm-box" class="form-group" style="display: none; margin-bottom: 18px;">
-                    <label for="auth-password-confirm">Confirmar Contraseña</label>
-                    <input type="password" id="auth-password-confirm" placeholder="••••••••"
-                        autocomplete="new-password">
-                </div>
-
-                <button type="submit" class="btn btn-primary" id="btn-auth-submit"
-                    style="width: 100%; padding: 12px; font-size: 14px; font-weight: 600;">
-                    Ingresar al Sistema
-                </button>
-            </form>
-
-            <div class="auth-footer-divider">
-                <span>o acceso de contingencia</span>
-            </div>
-
-            <button type="button" class="btn-quick-access" onclick="handleQuickStudioAccess()">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                    stroke="currentColor" style="width: 16px; height: 16px;">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
-                </svg>
-                Ingreso con Clave Maestra del Taller
-            </button>
-        </div>
-    </div>
-
     <!-- --- UNIFIED APPLICATION CONTAINER --- -->
     <div id="app-container">
 
@@ -99,13 +33,6 @@
                     title="Configurar conexión en la nube">
                     <span class="cloud-status-dot"></span>
                     <span class="cloud-status-text">Modo Local</span>
-                </button>
-                <button type="button" class="mobile-logout-btn" onclick="logoutUser()" title="Cerrar Sesión">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                        stroke="currentColor" style="width: 18px; height: 18px;">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
-                    </svg>
                 </button>
             </div>
         </header>
@@ -179,6 +106,14 @@
                     </svg>
                     <span>Insumos / Filamentos</span>
                 </button>
+                <button type="button" class="nav-item" id="btn-nav-printers" onclick="switchModule('printers')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+                    </svg>
+                    <span>Mis Impresoras</span>
+                </button>
             </nav>
 
             <div class="sidebar-cloud-footer"
@@ -195,25 +130,6 @@
                     <span class="cloud-status-dot" id="cloud-status-dot"></span>
                     <span id="cloud-status-text">Modo Local</span>
                 </button>
-                <div class="user-session-bar" id="user-session-bar"
-                    style="display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; border-top: 1px solid rgba(255, 255, 255, 0.05); padding-top: 8px;">
-                    <div class="user-info-pill" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                        <div class="user-avatar" id="user-avatar"
-                            style="width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #a855f7); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: white; flex-shrink: 0;">
-                            JF
-                        </div>
-                        <span id="user-email-display"
-                            style="font-size: 11px; color: var(--text-secondary); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; max-width: 140px;">Administrador</span>
-                    </div>
-                    <button type="button" class="btn-logout" onclick="logoutUser()" title="Cerrar Sesión"
-                        style="background: none; border: none; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; padding: 4px; border-radius: 6px; transition: color 0.2s ease;">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                            stroke="currentColor" style="width: 16px; height: 16px;">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
-                        </svg>
-                    </button>
-                </div>
             </div>
         </aside>
 
@@ -339,17 +255,17 @@
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <div class="auth-tabs"
                             style="margin-bottom: 0; background: rgba(10, 12, 16, 0.7); padding: 3px; border-radius: 8px; border: 1px solid var(--border-color); display: flex; gap: 3px;">
-                            <button type="button" class="auth-tab-btn active" id="btn-orders-view-cards"
-                                onclick="setOrdersViewMode('cards')"
-                                style="padding: 6px 12px; font-size: 12px; width: auto;"
-                                title="Vista de Tarjetas Visuales (Por defecto)">
-                                🗂️ Tarjetas
-                            </button>
-                            <button type="button" class="auth-tab-btn" id="btn-orders-view-table"
+                            <button type="button" class="auth-tab-btn active" id="btn-orders-view-table"
                                 onclick="setOrdersViewMode('table')"
                                 style="padding: 6px 12px; font-size: 12px; width: auto;"
-                                title="Vista de Tabla Compacta">
+                                title="Vista de Tabla Compacta (Por defecto)">
                                 📋 Tabla Compacta
+                            </button>
+                            <button type="button" class="auth-tab-btn" id="btn-orders-view-cards"
+                                onclick="setOrdersViewMode('cards')"
+                                style="padding: 6px 12px; font-size: 12px; width: auto;"
+                                title="Vista de Tarjetas Visuales">
+                                🗂️ Tarjetas
                             </button>
                         </div>
                         <button type="button" class="btn btn-primary" onclick="openNewOrderModal()" style="width:auto;">
@@ -391,6 +307,21 @@
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                             <div class="auth-tabs"
                                 style="margin-bottom: 0; background: rgba(10, 12, 16, 0.65); padding: 3px; border-radius: 7px; border: 1px solid var(--border-color); display: flex; gap: 3px;">
+                                <button type="button" class="auth-tab-btn active" id="btn-pending-mode-smart"
+                                    onclick="setPendingSummaryGroupingMode('smart')"
+                                    style="padding: 4px 9px; font-size: 11px; width: auto;"
+                                    title="Agrupa automáticamente variantes del mismo modelo (colores, nombres, clubes)">
+                                    🧠 Por Modelo
+                                </button>
+                                <button type="button" class="auth-tab-btn" id="btn-pending-mode-exact"
+                                    onclick="setPendingSummaryGroupingMode('exact')"
+                                    style="padding: 4px 9px; font-size: 11px; width: auto;"
+                                    title="Muestra cada texto exactamente como fue cargado">
+                                    🔤 Exacto
+                                </button>
+                            </div>
+                            <div class="auth-tabs"
+                                style="margin-bottom: 0; background: rgba(10, 12, 16, 0.65); padding: 3px; border-radius: 7px; border: 1px solid var(--border-color); display: flex; gap: 3px;">
                                 <button type="button" class="auth-tab-btn active" id="btn-pending-scope-all"
                                     onclick="setPendingSummaryScope('all')"
                                     style="padding: 4px 9px; font-size: 11px; width: auto;">
@@ -410,20 +341,30 @@
                             <button type="button" id="btn-toggle-pending-summary" class="btn btn-secondary btn-small"
                                 onclick="togglePendingProductsSummary()"
                                 style="width: auto; padding: 5px 10px; font-size: 11px;">
-                                ▾ Ocultar detalle
+                                ▸ Ver detalle
                             </button>
                         </div>
                     </div>
 
-                    <div id="orders-pending-products-body" style="margin-top: 12px;">
+                    <div id="orders-pending-products-body" style="margin-top: 12px; display: none;">
                         <div id="orders-pending-products-grid"
-                            style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 9px;">
+                            style="display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 9px;">
                             <!-- Poblado dinámicamente por renderPendingDeliveryProductsSummary() -->
                         </div>
                     </div>
                 </div>
 
                 <div class="section-card">
+                    <!-- Indicador de filtro activo por modelo agrupado -->
+                    <div id="orders-active-group-banner"
+                        style="display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 12px; border-radius: 8px; background: rgba(0, 153, 255, 0.12); border: 1px solid rgba(56, 189, 248, 0.45);">
+                        <span id="orders-active-group-text" style="font-size: 12.5px; color: #e0f2fe; font-weight: 600;"></span>
+                        <button type="button" class="btn btn-secondary btn-small" onclick="clearPendingGroupFilter()"
+                            style="width: auto; padding: 4px 10px; font-size: 11px; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
+                            ✕ Ver todos los pedidos
+                        </button>
+                    </div>
+
                     <!-- Barra de Filtros por Estado, Estado de Pago, Buscador y Papelera de Eliminados -->
                     <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
                         <div
@@ -507,8 +448,8 @@
                         </div>
                     </div>
 
-                    <!-- OPCIÓN 1: VISTA TABLA COMPACTA -->
-                    <div id="orders-table-view-wrapper" style="display: none;">
+                    <!-- OPCIÓN 1: VISTA TABLA COMPACTA (POR DEFECTO) -->
+                    <div id="orders-table-view-wrapper" style="display: block;">
                         <div class="mobile-table-hint">
                             <span>↔️ Desliza la tabla horizontalmente para ver todos los datos y acciones</span>
                         </div>
@@ -552,8 +493,8 @@
                         </div>
                     </div>
 
-                    <!-- OPCIÓN 2: VISTA TARJETAS VISUALES (CARDS - POR DEFECTO) -->
-                    <div id="orders-cards-view-wrapper">
+                    <!-- OPCIÓN 2: VISTA TARJETAS VISUALES -->
+                    <div id="orders-cards-view-wrapper" style="display: none;">
                         <div id="orders-cards-grid"
                             style="display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px;">
                             <!-- Cards rendered dynamically -->
@@ -1456,6 +1397,182 @@
                 </div>
             </section>
 
+            <!-- MODULE 6: MIS IMPRESORAS (FLOTA, CUOTAS Y MANTENIMIENTO) -->
+            <section class="module-view" id="view-printers">
+                <div class="module-header" style="flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h2>🖨️ Mis Impresoras 3D</h2>
+                        <p style="color:var(--text-secondary); font-size:13px; margin-top:2px;">
+                            Control de tu parque de impresoras, seguimiento de cuotas, horas de uso y mantenimientos
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="openPrinterModal()" style="width:auto;">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
+                            stroke="currentColor" style="width:16px;height:16px;">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        Agregar Impresora
+                    </button>
+                </div>
+
+                <!-- 4 Tarjetas KPI de Impresoras -->
+                <div class="kpi-grid"
+                    style="grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); margin-bottom: 16px;">
+                    <div class="kpi-card"
+                        style="border: 1px solid rgba(56, 189, 248, 0.32); background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(56, 189, 248, 0.08));">
+                        <div class="kpi-icon accent-blue">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659" />
+                            </svg>
+                        </div>
+                        <div class="kpi-details" style="flex: 1;">
+                            <span class="kpi-title">🖨️ Flota de Impresoras</span>
+                            <h3 class="kpi-value" id="printers-kpi-total" style="color: #38bdf8; font-size: 23px;">0</h3>
+                            <span id="printers-kpi-total-sub"
+                                style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 3px;">
+                                Operativas y en camino
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card"
+                        style="border: 1px solid rgba(168, 85, 247, 0.32); background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(168, 85, 247, 0.08));">
+                        <div class="kpi-icon accent-purple">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+                            </svg>
+                        </div>
+                        <div class="kpi-details" style="flex: 1;">
+                            <span class="kpi-title">💳 Cuota Mensual Activa</span>
+                            <h3 class="kpi-value" id="printers-kpi-monthly" style="color: #c084fc; font-size: 23px;">$ 0,00</h3>
+                            <span id="printers-kpi-monthly-sub"
+                                style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 3px;">
+                                Suma de cuotas en curso
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card"
+                        style="border: 1px solid rgba(245, 158, 11, 0.35); background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(245, 158, 11, 0.08));">
+                        <div class="kpi-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <div class="kpi-details" style="flex: 1;">
+                            <span class="kpi-title">⏳ Saldo Restante Cuotas</span>
+                            <h3 class="kpi-value" id="printers-kpi-remaining" style="color: #fbbf24; font-size: 23px;">$ 0,00</h3>
+                            <span id="printers-kpi-remaining-sub"
+                                style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 3px;">
+                                Pagado en equipos: $ 0,00
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card"
+                        style="border: 1px solid rgba(16, 185, 129, 0.35); background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(16, 185, 129, 0.08));">
+                        <div class="kpi-icon accent-emerald">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085" />
+                            </svg>
+                        </div>
+                        <div class="kpi-details" style="flex: 1;">
+                            <span class="kpi-title">🔧 Horas y Mantenimiento</span>
+                            <h3 class="kpi-value" id="printers-kpi-hours" style="color: var(--success); font-size: 23px;">0 hs</h3>
+                            <span id="printers-kpi-hours-sub"
+                                style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 3px;">
+                                Todo el parque al día
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filtros rápidos de impresoras -->
+                <div class="section-card" style="margin-bottom: 16px; padding: 12px 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                        <div class="auth-tabs"
+                            style="margin-bottom: 0; background: rgba(10, 12, 16, 0.65); padding: 4px; border-radius: 8px; border: 1px solid var(--border-color); display: flex; flex-wrap: wrap; gap: 4px;">
+                            <button type="button" class="auth-tab-btn active" id="filter-printer-all"
+                                onclick="setPrintersFilter('all')"
+                                style="padding: 5px 11px; font-size: 11.5px; width: auto;">
+                                Todas (<span id="count-printers-all">0</span>)
+                            </button>
+                            <button type="button" class="auth-tab-btn" id="filter-printer-active"
+                                onclick="setPrintersFilter('active')"
+                                style="padding: 5px 11px; font-size: 11.5px; width: auto;">
+                                🟢 En Taller (<span id="count-printers-active">0</span>)
+                            </button>
+                            <button type="button" class="auth-tab-btn" id="filter-printer-incoming"
+                                onclick="setPrintersFilter('incoming')"
+                                style="padding: 5px 11px; font-size: 11.5px; width: auto;">
+                                📦 En Camino (<span id="count-printers-incoming">0</span>)
+                            </button>
+                            <button type="button" class="auth-tab-btn" id="filter-printer-installments"
+                                onclick="setPrintersFilter('installments')"
+                                style="padding: 5px 11px; font-size: 11.5px; width: auto;">
+                                💳 En Cuotas (<span id="count-printers-installments">0</span>)
+                            </button>
+                            <button type="button" class="auth-tab-btn" id="filter-printer-paid"
+                                onclick="setPrintersFilter('paid')"
+                                style="padding: 5px 11px; font-size: 11.5px; width: auto;">
+                                ✅ Pagadas (<span id="count-printers-paid">0</span>)
+                            </button>
+                        </div>
+                        <span style="font-size: 11.5px; color: var(--text-secondary);">
+                            💡 Tip: Tocá <strong>✏️ Editar</strong> en las financiadas para cargar el valor de la cuota mensual
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Grilla Visual de Impresoras -->
+                <div id="printers-grid"
+                    style="display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; margin-bottom: 18px;">
+                    <!-- Tarjetas de impresoras generadas dinámicamente -->
+                </div>
+
+                <!-- Resumen Consolidado de Financiación / Cuotas -->
+                <div class="section-card" id="printers-installments-summary-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                        <div>
+                            <h3 style="margin: 0; font-size: 15.5px;">💳 Resumen de Financiación y Cuotas Activas</h3>
+                            <span style="font-size: 11.5px; color: var(--text-secondary);">
+                                Control consolidado de cuotas abonadas, pendientes y compromiso mensual de tus impresoras
+                            </span>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Impresora</th>
+                                    <th style="text-align: center;">Estado</th>
+                                    <th style="text-align: center;">Progreso Cuotas</th>
+                                    <th style="text-align: right;">Valor Cuota</th>
+                                    <th style="text-align: right;">Ya Pagado</th>
+                                    <th style="text-align: right;">Saldo Restante</th>
+                                    <th style="text-align: center;">Acción Rápida</th>
+                                </tr>
+                            </thead>
+                            <tbody id="printers-installments-tbody">
+                                <tr>
+                                    <td colspan="7" style="text-align:center;color:var(--text-secondary);padding:20px;">
+                                        Cargando plan de cuotas...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
         </main>
 
         <!-- --- MOBILE BOTTOM DOCK / NAVIGATION BAR --- -->
@@ -1519,6 +1636,15 @@
                         d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
                 </svg>
                 <span>Insumos</span>
+            </button>
+            <button type="button" class="mobile-nav-item" id="btn-mob-nav-printers"
+                onclick="switchModule('printers')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659" />
+                </svg>
+                <span>Impresoras</span>
             </button>
         </nav>
     </div>
@@ -1601,15 +1727,27 @@
                     <div class="order-product-selection-box" id="order-product-list">
                         <!-- Populated dynamically from internal catalog -->
                     </div>
-                    <div style="margin-top: 8px;">
-                        <label for="order-custom-product"
-                            style="font-size: 11.5px; color: var(--text-secondary); display: block; margin-bottom: 4px;">
-                            📝 Producto personalizado o detalle opcional (color, nombre, aclaración...)
-                        </label>
-                        <input type="text" id="order-custom-product"
-                            placeholder="➕ O ingresa un producto personalizado / detalle opcional..."
-                            oninput="onCustomProductInput()"
-                            style="padding: 8px 12px; font-size: 12.5px; width: 100%; border-radius: 6px; background: rgba(10, 12, 16, 0.7); border: 1px dashed rgba(56, 189, 248, 0.4); color: var(--text-primary); box-sizing: border-box;">
+                    <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr; gap: 8px;">
+                        <div>
+                            <label for="order-custom-product"
+                                style="font-size: 11.5px; color: var(--text-secondary); display: block; margin-bottom: 4px;">
+                                ➕ Producto personalizado (si no está en el catálogo — solo el nombre del modelo)
+                            </label>
+                            <input type="text" id="order-custom-product"
+                                placeholder="Ej. Vaso Botella, Chucky, Generala, Vaso Gallina..."
+                                oninput="onCustomProductInput()"
+                                style="padding: 8px 12px; font-size: 12.5px; width: 100%; border-radius: 6px; background: rgba(10, 12, 16, 0.7); border: 1px dashed rgba(56, 189, 248, 0.4); color: var(--text-primary); box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label for="order-personalization"
+                                style="font-size: 11.5px; color: #c084fc; font-weight: 600; display: block; margin-bottom: 4px;">
+                                🎨 Personalización / Detalles (color, equipo, nombres, 500/750 ml, aclaraciones...)
+                            </label>
+                            <textarea id="order-personalization" rows="2"
+                                placeholder="Ej. 2 Azul (Sebastián / Agustín), 1 Blanco (Diego) • 500 ml • Todos calados"
+                                oninput="renderSelectedOrderProductsSummary()"
+                                style="padding: 8px 12px; font-size: 12.5px; width: 100%; border-radius: 6px; background: rgba(168, 85, 247, 0.06); border: 1px solid rgba(192, 132, 252, 0.35); color: var(--text-primary); box-sizing: border-box; resize: vertical; font-family: inherit;"></textarea>
+                        </div>
                     </div>
                 </div>
 
@@ -1655,6 +1793,55 @@
                                 oninput="this.dataset.userModified='true'; onOrderFinalPriceInput()"
                                 style="font-weight: 700; font-size: 15px; padding: 8px; background: rgba(16, 185, 129, 0.12); border: 1.5px solid var(--success); color: var(--success); box-shadow: 0 0 10px rgba(16, 185, 129, 0.15); text-align: right;">
                         </div>
+                    </div>
+
+                    <!-- Costo Extra / Accesorios comprados aparte (Argollas, Luz LED, Imanes, etc.) -->
+                    <div
+                        style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(245, 158, 11, 0.35);">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
+                            <strong style="font-size: 12px; color: #fbbf24; display: flex; align-items: center; gap: 5px;">
+                                🧩 Costo Extra / Accesorios (Opcional)
+                            </strong>
+                            <span id="order-extra-cost-total-badge"
+                                style="font-size: 11px; color: var(--text-secondary); background: rgba(10, 12, 16, 0.6); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-color);">
+                                Total extra: $ 0,00
+                            </span>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 2fr 1fr 1.1fr; gap: 8px; align-items: end;">
+                            <div class="form-group" style="margin: 0;">
+                                <label for="order-extra-cost-desc"
+                                    style="font-size: 10.5px; color: var(--text-secondary);">Detalle del accesorio /
+                                    insumo</label>
+                                <input type="text" id="order-extra-cost-desc"
+                                    placeholder="Ej. Argolla llavero, luz LED, imán, cadena..."
+                                    oninput="onOrderExtraCostChange()"
+                                    style="padding: 7px 9px; font-size: 12px; background: rgba(10, 12, 16, 0.8); border: 1px solid var(--border-color); color: var(--text-primary);">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label for="order-extra-cost-amount"
+                                    style="font-size: 10.5px; color: #fbbf24; font-weight: 600;">Costo Extra ($)</label>
+                                <input type="number" id="order-extra-cost-amount" value="0" min="0" step="0.01"
+                                    oninput="onOrderExtraCostChange()"
+                                    style="font-weight: 700; font-size: 13px; padding: 7px 9px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; text-align: right;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label for="order-extra-cost-mode"
+                                    style="font-size: 10.5px; color: var(--text-secondary);">Aplicar como</label>
+                                <select id="order-extra-cost-mode" onchange="onOrderExtraCostChange()"
+                                    style="padding: 7px 8px; font-size: 11.5px; background: rgba(10, 12, 16, 0.85); border: 1px solid var(--border-color); color: var(--text-primary);">
+                                    <option value="total">Total del pedido</option>
+                                    <option value="per_unit">Por unidad (× cant.)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <label
+                            style="display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 11.5px; color: var(--text-secondary); cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="order-extra-cost-add-price" checked
+                                onchange="onOrderExtraCostChange()"
+                                style="width: 14px; height: 14px; accent-color: #f59e0b; cursor: pointer;">
+                            <span>Sumar este costo extra al <strong>Valor Total Sugerido</strong> (siempre se descontará como costo en Caja)</span>
+                        </label>
                     </div>
 
                     <!-- Desglose de Seña Pagada (se muestra cuando Estado del Pago = "Seña Pagada") -->
@@ -2432,10 +2619,230 @@
         </div>
     </div>
 
+    <!-- 8. NEW / EDIT PRINTER MODAL -->
+    <div class="modal" id="modal-printer">
+        <div class="modal-content animate-fade" style="max-width: 600px; max-height: 92vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h3 id="modal-printer-title">🖨️ Registrar Impresora 3D</h3>
+                <button class="modal-close" onclick="closePrinterModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+                <input type="hidden" id="printer-edit-id" value="">
+
+                <div class="modal-grid-2col" style="display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px;">
+                    <div class="form-group" style="margin: 0;">
+                        <label for="printer-brand">Marca *</label>
+                        <input type="text" id="printer-brand" placeholder="Ej. Anycubic, Snapmaker, Bambu Lab">
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="printer-model">Modelo / Nombre *</label>
+                        <input type="text" id="printer-model" placeholder="Ej. Kobra 3 V2, Kobra X #1, U1">
+                    </div>
+                </div>
+
+                <div class="modal-grid-2col" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                    <div class="form-group" style="margin: 0;">
+                        <label for="printer-status">Estado Operativo</label>
+                        <select id="printer-status" onchange="onPrinterStatusModalChange()">
+                            <option value="Disponible">🟢 Disponible</option>
+                            <option value="Imprimiendo">🔥 Imprimiendo</option>
+                            <option value="En Camino">📦 En Camino</option>
+                            <option value="Mantenimiento">🔧 En Mantenimiento</option>
+                            <option value="Pausada">⏸️ Pausada</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="printer-nozzle">Boquilla / Nozzle</label>
+                        <input type="text" id="printer-nozzle" placeholder="Ej. 0.4 mm">
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="printer-build-vol">Volumen / Tipo</label>
+                        <input type="text" id="printer-build-vol" placeholder="Ej. 250×250×260 • Multicolor">
+                    </div>
+                </div>
+
+                <div class="modal-grid-2col" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                    <div class="form-group" style="margin: 0;">
+                        <label for="printer-arrival-label" id="printer-arrival-date-lbl">📅 Fecha Llegada / Compra</label>
+                        <input type="text" id="printer-arrival-label" placeholder="Ej. Enero 2027 / En taller">
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="printer-hours">⏱️ Horas de Uso</label>
+                        <input type="number" id="printer-hours" min="0" step="1" value="0">
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="printer-maint-interval">🔧 Mant. cada (hs)</label>
+                        <input type="number" id="printer-maint-interval" min="20" step="10" value="250">
+                    </div>
+                </div>
+
+                <!-- Sección de Pago y Financiación en Cuotas -->
+                <div
+                    style="background: rgba(168, 85, 247, 0.06); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 8px; padding: 12px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+                        <strong style="font-size: 12.5px; color: #c084fc;">💳 Forma de Pago y Financiación</strong>
+                        <select id="printer-payment-type" onchange="onPrinterPaymentTypeChange()"
+                            style="padding: 5px 10px; font-size: 12px; width: auto; background: rgba(10,12,16,0.9); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 6px;">
+                            <option value="paid">✅ Pagada 100% (Contado / Saldada)</option>
+                            <option value="installments">💳 En Cuotas (Financiada)</option>
+                        </select>
+                    </div>
+
+                    <div id="printer-paid-total-box" class="form-group" style="margin: 0;">
+                        <label for="printer-total-cost" style="font-size: 11px;">Valor Total Pagado ($ ARS — Opcional)</label>
+                        <input type="number" id="printer-total-cost" min="0" step="0.01" value="0"
+                            style="text-align: right; font-weight: 700;">
+                    </div>
+
+                    <div id="printer-installments-box" style="display: none;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 10px;">
+                            <div class="form-group" style="margin: 0;">
+                                <label for="printer-inst-total" style="font-size: 11px;">Total de Cuotas</label>
+                                <input type="number" id="printer-inst-total" min="1" max="60" step="1" value="12"
+                                    oninput="updatePrinterInstallmentModalPreview()" style="text-align: center; font-weight: 700;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label for="printer-inst-paid" style="font-size: 11px;">Cuotas Ya Pagas</label>
+                                <input type="number" id="printer-inst-paid" min="0" max="60" step="1" value="1"
+                                    oninput="updatePrinterInstallmentModalPreview()" style="text-align: center; font-weight: 700; color: #34d399;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label for="printer-inst-amount" style="font-size: 11px; color: #c084fc; font-weight: 700;">Valor por Cuota ($ ARS)</label>
+                                <input type="number" id="printer-inst-amount" min="0" step="0.01" value="0"
+                                    oninput="updatePrinterInstallmentModalPreview()"
+                                    style="text-align: right; font-weight: 700; color: #c084fc; border-color: rgba(168,85,247,0.45);">
+                            </div>
+                        </div>
+                        <div id="printer-inst-preview-bar"
+                            style="margin-top: 8px; font-size: 11.5px; color: var(--text-secondary); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; background: rgba(10,12,16,0.55); padding: 7px 10px; border-radius: 6px;">
+                            <span>Total financiado: $ 0,00</span>
+                            <span>Saldo restante: $ 0,00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin: 0;">
+                    <label for="printer-notes">📝 Notas / Accesorios (ACE Pro, cama PEI, garantía, tarjeta...)</label>
+                    <textarea id="printer-notes" rows="2" placeholder="Ej. Con ACE Pro 4 colores, tarjeta Visa, vencimiento los 10 de cada mes..."
+                        style="width: 100%; padding: 8px 10px; font-size: 12.5px; border-radius: 6px; background: rgba(10,12,16,0.7); border: 1px solid var(--border-color); color: var(--text-primary); box-sizing: border-box; font-family: inherit;"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closePrinterModal()"
+                    style="width: auto; padding: 8px 14px;">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="savePrinterModal()" id="btn-save-printer"
+                    style="width: auto; padding: 8px 16px;">Guardar Impresora</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 9. REGISTER PRINTER INSTALLMENT PAYMENT MODAL -->
+    <div class="modal" id="modal-printer-installment">
+        <div class="modal-content animate-fade" style="max-width: 430px;">
+            <div class="modal-header">
+                <h3>💳 Registrar Pago de Cuota</h3>
+                <button class="modal-close" onclick="closePrinterInstallmentModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+                <input type="hidden" id="inst-pay-printer-id" value="">
+                <div style="background: rgba(10,12,16,0.65); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px;">
+                    <strong id="inst-pay-printer-name" style="font-size: 14px; color: white; display: block;">Impresora</strong>
+                    <span id="inst-pay-progress-text" style="font-size: 12px; color: #c084fc;">Cuota 2 de 12</span>
+                </div>
+                <div class="modal-grid-2col" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group" style="margin: 0;">
+                        <label for="inst-pay-date">📅 Fecha de Pago</label>
+                        <input type="date" id="inst-pay-date" onclick="try{this.showPicker()}catch(e){}" style="cursor: pointer;">
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="inst-pay-amount">💰 Monto de la Cuota ($)</label>
+                        <input type="number" id="inst-pay-amount" min="0" step="0.01" style="text-align: right; font-weight: 700; color: #34d399;">
+                    </div>
+                </div>
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-primary); cursor: pointer; background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.3); border-radius: 8px; padding: 9px 11px;">
+                    <input type="checkbox" id="inst-pay-add-to-cash" checked style="width: 15px; height: 15px; accent-color: var(--success);">
+                    <span>Registrar también este pago como <strong>Gasto en Caja y Ganancias</strong></span>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closePrinterInstallmentModal()"
+                    style="width: auto; padding: 8px 14px;">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="confirmPrinterInstallmentPayment()"
+                    style="width: auto; padding: 8px 16px;">✅ Confirmar Pago</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 10. PRINTER MAINTENANCE & HOURS LOG MODAL -->
+    <div class="modal" id="modal-printer-maintenance">
+        <div class="modal-content animate-fade" style="max-width: 560px; max-height: 92vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h3 id="maint-modal-title">🔧 Mantenimiento e Historial</h3>
+                <button class="modal-close" onclick="closePrinterMaintenanceModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 14px;">
+                <input type="hidden" id="maint-printer-id" value="">
+
+                <!-- Registrar nuevo mantenimiento / repuesto -->
+                <div style="background: rgba(10,12,16,0.65); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+                    <strong style="font-size: 12.5px; color: #38bdf8;">➕ Registrar Nuevo Mantenimiento / Repuesto</strong>
+                    <div class="modal-grid-2col" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+                        <div class="form-group" style="margin: 0;">
+                            <label for="maint-date" style="font-size: 11px;">Fecha</label>
+                            <input type="date" id="maint-date" onclick="try{this.showPicker()}catch(e){}" style="cursor: pointer;">
+                        </div>
+                        <div class="form-group" style="margin: 0;">
+                            <label for="maint-type" style="font-size: 11px;">Tipo</label>
+                            <select id="maint-type">
+                                <option value="Limpieza / Lubricación">🧼 Limpieza / Lubricación</option>
+                                <option value="Cambio de Nozzle">🔩 Cambio de Nozzle</option>
+                                <option value="Calibración / Cama">📐 Calibración / Cama</option>
+                                <option value="Repuesto / Upgrade">🛠️ Repuesto / Upgrade</option>
+                                <option value="Reparación">🔧 Reparación</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin: 0;">
+                            <label for="maint-cost" style="font-size: 11px;">Costo Repuesto ($)</label>
+                            <input type="number" id="maint-cost" min="0" step="0.01" value="0" style="text-align: right; font-weight: 700;">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="maint-desc" style="font-size: 11px;">Descripción *</label>
+                        <input type="text" id="maint-desc" placeholder="Ej. Cambio boquilla 0.4mm endurecida, engrase husillos Z, limpieza extrusor...">
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                        <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-secondary); cursor: pointer;">
+                            <input type="checkbox" id="maint-add-to-cash" checked style="width: 14px; height: 14px; accent-color: var(--success);">
+                            <span>Si tiene costo, cargarlo en Caja</span>
+                        </label>
+                        <button type="button" class="btn btn-primary btn-small" onclick="savePrinterMaintenanceLog()"
+                            style="width: auto; padding: 6px 14px; font-size: 12px;">
+                            Guardar Registro
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Historial de mantenimientos -->
+                <div>
+                    <strong style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.4px; display: block; margin-bottom: 8px;">
+                        📜 Historial de Mantenimientos
+                    </strong>
+                    <div id="maint-history-list" style="display: flex; flex-direction: column; gap: 7px;">
+                        <!-- Poblado dinámicamente -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closePrinterMaintenanceModal()"
+                    style="width: auto; padding: 8px 16px;">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- --- EXTERNAL MAMMOTH LIBRARIES & CORE SCRIPTS --- -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=4.5"></script>
+    <script src="app.js?v=4.9"></script>
     <script>
         // Smooth reveal controls for catalog creator specifically
         const fileObserver = new MutationObserver(() => {
