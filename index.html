@@ -362,6 +362,67 @@
                     </div>
                 </div>
 
+                <!-- RESUMEN SUMADO DE PRODUCTOS PENDIENTES DE ENTREGA -->
+                <div class="section-card" id="orders-pending-products-card"
+                    style="margin-bottom: 16px; padding: 14px 16px; border: 1px solid rgba(56, 189, 248, 0.28); background: linear-gradient(145deg, rgba(15, 23, 42, 0.88), rgba(0, 153, 255, 0.05));">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <strong style="font-size: 14px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+                                📦 Productos por Entregar
+                            </strong>
+                            <span id="pending-summary-total-units"
+                                style="font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35);">
+                                0 u. totales
+                            </span>
+                            <span id="pending-summary-cola-units"
+                                style="font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.32);">
+                                ⏳ En Cola: 0 u.
+                            </span>
+                            <span id="pending-summary-terminado-units"
+                                style="font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.32);">
+                                ✅ Terminados: 0 u.
+                            </span>
+                            <span id="pending-summary-orders-count"
+                                style="font-size: 11.5px; color: var(--text-secondary);">
+                                (0 pedidos)
+                            </span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <div class="auth-tabs"
+                                style="margin-bottom: 0; background: rgba(10, 12, 16, 0.65); padding: 3px; border-radius: 7px; border: 1px solid var(--border-color); display: flex; gap: 3px;">
+                                <button type="button" class="auth-tab-btn active" id="btn-pending-scope-all"
+                                    onclick="setPendingSummaryScope('all')"
+                                    style="padding: 4px 9px; font-size: 11px; width: auto;">
+                                    Todos
+                                </button>
+                                <button type="button" class="auth-tab-btn" id="btn-pending-scope-cola"
+                                    onclick="setPendingSummaryScope('En Cola')"
+                                    style="padding: 4px 9px; font-size: 11px; width: auto;">
+                                    ⏳ En Cola
+                                </button>
+                                <button type="button" class="auth-tab-btn" id="btn-pending-scope-terminado"
+                                    onclick="setPendingSummaryScope('Terminado')"
+                                    style="padding: 4px 9px; font-size: 11px; width: auto;">
+                                    ✅ Terminados
+                                </button>
+                            </div>
+                            <button type="button" id="btn-toggle-pending-summary" class="btn btn-secondary btn-small"
+                                onclick="togglePendingProductsSummary()"
+                                style="width: auto; padding: 5px 10px; font-size: 11px;">
+                                ▾ Ocultar detalle
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="orders-pending-products-body" style="margin-top: 12px;">
+                        <div id="orders-pending-products-grid"
+                            style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 9px;">
+                            <!-- Poblado dinámicamente por renderPendingDeliveryProductsSummary() -->
+                        </div>
+                    </div>
+                </div>
+
                 <div class="section-card">
                     <!-- Barra de Filtros por Estado, Estado de Pago, Buscador y Papelera de Eliminados -->
                     <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
@@ -507,7 +568,8 @@
                     <div>
                         <h2>💰 Módulo de Caja y Ganancia Real</h2>
                         <p style="color:var(--text-secondary); font-size:13px; margin-top:2px;">
-                            Control de ingresos cobrados, saldos pendientes de pago, costos de producción y ganancia neta real
+                            Control de ingresos cobrados, saldos pendientes de pago, costos de producción y ganancia
+                            neta real
                         </p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -553,7 +615,8 @@
                         </div>
                         <div class="kpi-details" style="flex: 1;">
                             <span class="kpi-title">💵 Ingresado (Lo Pagado)</span>
-                            <h3 class="kpi-value" id="cash-kpi-collected" style="color: #38bdf8; font-size: 23px;">$ 0,00</h3>
+                            <h3 class="kpi-value" id="cash-kpi-collected" style="color: #38bdf8; font-size: 23px;">$
+                                0,00</h3>
                             <span id="cash-kpi-collected-sub"
                                 style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 4px;">
                                 Pagos completos + señas cobradas
@@ -573,7 +636,8 @@
                         </div>
                         <div class="kpi-details" style="flex: 1;">
                             <span class="kpi-title">⏳ Pendiente de Cobro</span>
-                            <h3 class="kpi-value" id="cash-kpi-pending" style="color: #fbbf24; font-size: 23px;">$ 0,00</h3>
+                            <h3 class="kpi-value" id="cash-kpi-pending" style="color: #fbbf24; font-size: 23px;">$ 0,00
+                            </h3>
                             <span id="cash-kpi-pending-sub"
                                 style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 4px;">
                                 Pedidos sin pagar + saldos de señas
@@ -593,7 +657,8 @@
                         </div>
                         <div class="kpi-details" style="flex: 1;">
                             <span class="kpi-title">🧱 Costos Prod. y Gastos</span>
-                            <h3 class="kpi-value" id="cash-kpi-costs" style="color: #f87171; font-size: 23px;">$ 0,00</h3>
+                            <h3 class="kpi-value" id="cash-kpi-costs" style="color: #f87171; font-size: 23px;">$ 0,00
+                            </h3>
                             <span id="cash-kpi-costs-sub"
                                 style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 4px;">
                                 Filamento, luz, desgaste y gastos extra
@@ -612,8 +677,10 @@
                             </svg>
                         </div>
                         <div class="kpi-details" style="flex: 1;">
-                            <span class="kpi-title" style="color: #34d399; font-weight: 700;">📈 Ganancia Real (En Caja)</span>
-                            <h3 class="kpi-value" id="cash-kpi-real-profit" style="color: var(--success); font-size: 24px;">$ 0,00</h3>
+                            <span class="kpi-title" style="color: #34d399; font-weight: 700;">📈 Ganancia Real (En
+                                Caja)</span>
+                            <h3 class="kpi-value" id="cash-kpi-real-profit"
+                                style="color: var(--success); font-size: 24px;">$ 0,00</h3>
                             <span id="cash-kpi-real-profit-sub"
                                 style="font-size: 11px; color: var(--text-secondary); display: block; margin-top: 4px;">
                                 Proyectada al cobrar todo: $ 0,00
@@ -636,7 +703,8 @@
                         <div>
                             <h3 style="margin: 0; font-size: 16px;">📋 Estado de Caja y Ganancia por Pedido</h3>
                             <span style="font-size: 11.5px; color: var(--text-secondary);">
-                                Visualiza cuánto ingresó, cuánto falta cobrar, el costo técnico de fabricación y la ganancia real de cada pedido
+                                Visualiza cuánto ingresó, cuánto falta cobrar, el costo técnico de fabricación y la
+                                ganancia real de cada pedido
                             </span>
                         </div>
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -666,9 +734,8 @@
                             <div style="position: relative; min-width: 200px;">
                                 <input type="search" id="cash-orders-search" name="jf3d_cash_filter_q"
                                     autocomplete="one-time-code" autocorrect="off" autocapitalize="off"
-                                    spellcheck="false" data-lpignore="true" data-1p-ignore="true"
-                                    data-form-type="other" value="" readonly
-                                    onmousedown="this.setAttribute('readonly','readonly')"
+                                    spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                                    value="" readonly onmousedown="this.setAttribute('readonly','readonly')"
                                     onclick="const el=this; setTimeout(()=>el.removeAttribute('readonly'), 30)"
                                     onkeydown="this.removeAttribute('readonly')"
                                     onblur="this.setAttribute('readonly','readonly')"
@@ -715,9 +782,11 @@
                     <div
                         style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
                         <div>
-                            <h3 style="margin: 0; font-size: 15.5px;">🧾 Gastos Extras del Taller y Otros Movimientos</h3>
+                            <h3 style="margin: 0; font-size: 15.5px;">🧾 Gastos Extras del Taller y Otros Movimientos
+                            </h3>
                             <span style="font-size: 11.5px; color: var(--text-secondary);">
-                                Registra compras de insumos, mantenimiento, envíos u otros ingresos fuera de pedidos que impactan en tu ganancia real
+                                Registra compras de insumos, mantenimiento, envíos u otros ingresos fuera de pedidos que
+                                impactan en tu ganancia real
                             </span>
                         </div>
                         <button type="button" class="btn btn-secondary btn-small" onclick="openCashMovementModal()"
@@ -739,8 +808,7 @@
                             </thead>
                             <tbody id="cash-movements-table-body">
                                 <tr>
-                                    <td colspan="6"
-                                        style="text-align:center;color:var(--text-secondary);padding:24px;">
+                                    <td colspan="6" style="text-align:center;color:var(--text-secondary);padding:24px;">
                                         No hay gastos o movimientos extras registrados en este período.
                                     </td>
                                 </tr>
@@ -819,9 +887,9 @@
                     <div
                         style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
                         <div style="position: relative; flex: 1; min-width: 240px; max-width: 400px;">
-                            <input type="search" id="dreq-search" name="jf3d_dreq_filter_q"
-                                autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false"
-                                data-lpignore="true" data-1p-ignore="true" data-form-type="other" value="" readonly
+                            <input type="search" id="dreq-search" name="jf3d_dreq_filter_q" autocomplete="one-time-code"
+                                autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"
+                                data-1p-ignore="true" data-form-type="other" value="" readonly
                                 onmousedown="this.setAttribute('readonly','readonly')"
                                 onclick="const el=this; setTimeout(()=>el.removeAttribute('readonly'), 30)"
                                 onkeydown="this.removeAttribute('readonly')"
@@ -1320,9 +1388,8 @@
                             <div style="position: relative; display: flex; align-items: center;">
                                 <input type="search" id="internal-catalog-search" name="jf3d_internal_cat_filter_q"
                                     autocomplete="one-time-code" autocorrect="off" autocapitalize="off"
-                                    spellcheck="false" data-lpignore="true" data-1p-ignore="true"
-                                    data-form-type="other" value="" readonly
-                                    onmousedown="this.setAttribute('readonly','readonly')"
+                                    spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                                    value="" readonly onmousedown="this.setAttribute('readonly','readonly')"
                                     onclick="const el=this; setTimeout(()=>el.removeAttribute('readonly'), 30)"
                                     onkeydown="this.removeAttribute('readonly')"
                                     onblur="this.setAttribute('readonly','readonly')"
@@ -1616,9 +1683,10 @@
                             </div>
                             <div
                                 style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 8px 12px; text-align: right; min-width: 155px;">
-                                <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">⏳ Saldo Restante a Cobrar</span>
-                                <strong id="order-deposit-remaining-preview"
-                                    style="font-size: 15px; color: #fbbf24;">$ 0,00</strong>
+                                <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">⏳ Saldo
+                                    Restante a Cobrar</span>
+                                <strong id="order-deposit-remaining-preview" style="font-size: 15px; color: #fbbf24;">$
+                                    0,00</strong>
                             </div>
                         </div>
                     </div>
@@ -1651,9 +1719,10 @@
                             style="font-size: 11.5px; color: var(--text-secondary);">Productos</span>
                     </div>
                     <div style="text-align: right;">
-                        <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">Valor Pedido</span>
-                        <strong id="cash-adjust-total-label"
-                            style="font-size: 15px; color: var(--success);">$ 0,00</strong>
+                        <span style="font-size: 10.5px; color: var(--text-secondary); display: block;">Valor
+                            Pedido</span>
+                        <strong id="cash-adjust-total-label" style="font-size: 15px; color: var(--success);">$
+                            0,00</strong>
                     </div>
                 </div>
 
@@ -1667,8 +1736,10 @@
                 </div>
 
                 <div class="form-group" id="cash-adjust-deposit-group" style="margin: 0;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                        <label for="cash-adjust-deposit-input" style="margin: 0; color: #38bdf8; font-weight: 700;">💵 Monto Ingresado / Seña ($ ARS)</label>
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                        <label for="cash-adjust-deposit-input" style="margin: 0; color: #38bdf8; font-weight: 700;">💵
+                            Monto Ingresado / Seña ($ ARS)</label>
                         <div style="display: flex; gap: 4px;">
                             <button type="button" class="btn btn-secondary btn-small"
                                 onclick="setCashAdjustDepositPercent(30)"
@@ -1690,19 +1761,20 @@
                     </span>
                 </div>
 
-                <div class="form-group" style="margin: 0; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                        <label for="cash-adjust-cost-input" style="margin: 0; font-size: 12px;">🧱 Costo de Producción del Pedido ($ ARS)</label>
-                        <button type="button" class="btn btn-secondary btn-small"
-                            onclick="resetCashAdjustCostToAuto()"
+                <div class="form-group"
+                    style="margin: 0; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                        <label for="cash-adjust-cost-input" style="margin: 0; font-size: 12px;">🧱 Costo de Producción
+                            del Pedido ($ ARS)</label>
+                        <button type="button" class="btn btn-secondary btn-small" onclick="resetCashAdjustCostToAuto()"
                             style="width: auto; padding: 2px 8px; font-size: 10.5px;"
                             title="Restaurar al costo calculado automáticamente desde el Catálogo Interno">
                             🔄 Auto Catálogo
                         </button>
                     </div>
                     <input type="number" id="cash-adjust-cost-input" min="0" step="0.01"
-                        oninput="updateCashAdjustPreview()"
-                        style="font-size: 13.5px; text-align: right;">
+                        oninput="updateCashAdjustPreview()" style="font-size: 13.5px; text-align: right;">
                     <span id="cash-adjust-profit-preview"
                         style="font-size: 11.5px; color: var(--success); display: block; margin-top: 4px; text-align: right;">
                         Ganancia real del pedido: $ 0,00
@@ -2363,7 +2435,7 @@
     <!-- --- EXTERNAL MAMMOTH LIBRARIES & CORE SCRIPTS --- -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=4.4"></script>
+    <script src="app.js?v=4.5"></script>
     <script>
         // Smooth reveal controls for catalog creator specifically
         const fileObserver = new MutationObserver(() => {
@@ -2378,7 +2450,7 @@
 
         const previewSheets = document.getElementById('preview-sheets');
         if (previewSheets) {
-            fileOvere(previewSheets,hiltrue });
+            fileOvere(previewSheets, hiltrue });
     }
     </script>
 </body>

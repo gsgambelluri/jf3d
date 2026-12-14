@@ -5066,6 +5066,237 @@ function buildOrderPaymentSelectHtml(orderId, currentPayment) {
     return html;
 }
 
+// --- RESUMEN SUMADO DE PRODUCTOS PENDIENTES DE ENTREGA ---
+let currentPendingSummaryScope = localStorage.getItem('jf3d_pending_summary_scope') || 'all'; // 'all' | 'En Cola' | 'Terminado'
+let isPendingSummaryCollapsed = localStorage.getItem('jf3d_pending_summary_collapsed') === 'true';
+
+window.setPendingSummaryScope = function (scope) {
+    currentPendingSummaryScope = (scope === 'En Cola' || scope === 'Terminado') ? scope : 'all';
+    try { localStorage.setItem('jf3d_pending_summary_scope', currentPendingSummaryScope); } catch (e) { }
+    renderPendingDeliveryProductsSummary();
+};
+
+window.togglePendingProductsSummary = function () {
+    isPendingSummaryCollapsed = !isPendingSummaryCollapsed;
+    try { localStorage.setItem('jf3d_pending_summary_collapsed', String(isPendingSummaryCollapsed)); } catch (e) { }
+    renderPendingDeliveryProductsSummary();
+};
+
+window.filterOrdersByPendingProduct = function (productTitle) {
+    const searchInput = document.getElementById('orders-search-input');
+    const cleanTitle = String(productTitle || '').trim();
+    if (!searchInput) return;
+
+    const currentVal = (searchInput.value || '').trim();
+    if (normalizeSearchStr(currentVal) === normalizeSearchStr(cleanTitle)) {
+        searchInput.value = '';
+    } else {
+        searchInput.value = cleanTitle;
+        if (currentPendingSummaryScope === 'En Cola' || currentPendingSummaryScope === 'Terminado') {
+            currentOrderStatusFilter = currentPendingSummaryScope;
+        } else if (currentOrderStatusFilter === 'Entregado' || currentOrderStatusFilter === 'Eliminado') {
+            currentOrderStatusFilter = 'all';
+        }
+        document.querySelectorAll('[id^="filter-order-status-"]').forEach(btn => btn.classList.remove('active'));
+        const activeBtn = document.getElementById(`filter-order-status-${currentOrderStatusFilter}`);
+        if (activeBtn) activeBtn.classList.add('active');
+    }
+    renderOrdersTable();
+};
+
+function extractOrderLineItemsForSummary(order) {
+    const result = [];
+    if (!order) return result;
+
+    if (Array.isArray(order.items) && order.items.length > 0) {
+        const regularItems = order.items.filter(it => it && !it.isCustomOptional && String(it.title || '').trim());
+        if (regularItems.length > 0) {
+            regularItems.forEach(it => {
+                result.push({
+                    title: String(it.title).trim(),
+                    qty: Math.max(1, parseInt(it.quantity || 1, 10) || 1)
+                });
+            });
+            return result;
+        }
+    }
+
+    if (Array.isArray(order.products) && order.products.length > 0) {
+        order.products.forEach(rawStr => {
+            const str = String(rawStr || '').trim();
+            if (!str) return;
+            const m = str.match(/^(\d+)x\s+(.+)$/i);
+            if (m) {
+                result.push({
+                    title: m[2].trim(),
+                    qty: Math.max(1, parseInt(m[1], 10) || 1)
+                });
+            } else {
+                const fallbackQty = (order.products.length === 1 && Number(order.quantity) > 1)
+                    ? Math.max(1, parseInt(order.quantity, 10) || 1)
+                    : 1;
+                result.push({
+                    title: str,
+                    qty: fallbackQty
+                });
+            }
+        });
+    } else if (order.customProduct && String(order.customProduct).trim()) {
+        result.push({
+            title: String(order.customProduct).trim(),
+            qty: Math.max(1, parseInt(order.quantity || 1, 10) || 1)
+        });
+    }
+
+    return result;
+}
+
+window.renderPendingDeliveryProductsSummary = function (activeOrdersOverride) {
+    const grid = document.getElementById('orders-pending-products-grid');
+    const bodyEl = document.getElementById('orders-pending-products-body');
+    const toggleBtn = document.getElementById('btn-toggle-pending-summary');
+    if (!grid) return;
+
+    // Sync scope buttons active state
+    const btnAll = document.getElementById('btn-pending-scope-all');
+    const btnCola = document.getElementById('btn-pending-scope-cola');
+    const btnTerm = document.getElementById('btn-pending-scope-terminado');
+    if (btnAll) btnAll.classList.toggle('active', currentPendingSummaryScope === 'all');
+    if (btnCola) btnCola.classList.toggle('active', currentPendingSummaryScope === 'En Cola');
+    if (btnTerm) btnTerm.classList.toggle('active', currentPendingSummaryScope === 'Terminado');
+
+    if (bodyEl) bodyEl.style.display = isPendingSummaryCollapsed ? 'none' : 'block';
+    if (toggleBtn) toggleBtn.textContent = isPendingSummaryCollapsed ? '▸ Ver detalle' : '▾ Ocultar detalle';
+
+    const activeOrders = Array.isArray(activeOrdersOverride)
+        ? activeOrdersOverride
+        : (appState.orders || []).filter(o => !isOrderDeleted(o));
+
+    const pendingOrders = activeOrders.filter(o => {
+        const st = normalizeActiveOrderStatus(o.status);
+        return st === 'En Cola' || st === 'Terminado';
+    });
+
+    const internalList = appState.internalProducts || [];
+    const groupedMap = new Map();
+
+    let totalUnitsAll = 0;
+    let totalUnitsCola = 0;
+    let totalUnitsTerminado = 0;
+
+    pendingOrders.forEach(order => {
+        const st = normalizeActiveOrderStatus(order.status);
+        const lineItems = extractOrderLineItemsForSummary(order);
+        const seenInThisOrder = new Set();
+
+        lineItems.forEach(it => {
+            const qty = it.qty;
+            totalUnitsAll += qty;
+            if (st === 'En Cola') totalUnitsCola += qty;
+            else if (st === 'Terminado') totalUnitsTerminado += qty;
+
+            // Respect scope filter for the per-product breakdown cards
+            if (currentPendingSummaryScope !== 'all' && st !== currentPendingSummaryScope) {
+                return;
+            }
+
+            const normKey = normalizeSearchStr(it.title);
+            if (!normKey) return;
+
+            let entry = groupedMap.get(normKey);
+            if (!entry) {
+                const matchProd = internalList.find(p => p.title && normalizeSearchStr(p.title) === normKey);
+                entry = {
+                    title: matchProd ? matchProd.title : it.title,
+                    imageSrc: matchProd?.imageSrc || '',
+                    totalQty: 0,
+                    colaQty: 0,
+                    terminadoQty: 0,
+                    ordersCount: 0
+                };
+                groupedMap.set(normKey, entry);
+            }
+
+            entry.totalQty += qty;
+            if (st === 'En Cola') entry.colaQty += qty;
+            else if (st === 'Terminado') entry.terminadoQty += qty;
+
+            if (!seenInThisOrder.has(normKey)) {
+                entry.ordersCount++;
+                seenInThisOrder.add(normKey);
+            }
+        });
+    });
+
+    const elTotal = document.getElementById('pending-summary-total-units');
+    const elCola = document.getElementById('pending-summary-cola-units');
+    const elTerm = document.getElementById('pending-summary-terminado-units');
+    const elOrdersCnt = document.getElementById('pending-summary-orders-count');
+
+    if (elTotal) elTotal.textContent = `${totalUnitsAll} u. totales`;
+    if (elCola) elCola.textContent = `⏳ En Cola: ${totalUnitsCola} u.`;
+    if (elTerm) elTerm.textContent = `✅ Terminados: ${totalUnitsTerminado} u.`;
+    if (elOrdersCnt) elOrdersCnt.textContent = `(${pendingOrders.length} ${pendingOrders.length === 1 ? 'pedido' : 'pedidos'})`;
+
+    const groupedList = Array.from(groupedMap.values()).sort((a, b) => b.totalQty - a.totalQty || a.title.localeCompare(b.title, 'es'));
+
+    if (groupedList.length === 0) {
+        const emptyText = pendingOrders.length === 0
+            ? '🎉 ¡Excelente! No te quedan productos pendientes de entrega.'
+            : `No hay productos pendientes en el estado "${currentPendingSummaryScope}".`;
+        grid.innerHTML = `
+            <div style="grid-column: 1 / -1; text-align: center; color: var(--text-secondary); font-size: 12.5px; padding: 12px; background: rgba(10, 12, 16, 0.45); border: 1px dashed var(--border-color); border-radius: 8px;">
+                ${emptyText}
+            </div>
+        `;
+        return;
+    }
+
+    const activeSearchNorm = normalizeSearchStr(document.getElementById('orders-search-input')?.value || '');
+    const escAttr = (str) => String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+
+    grid.innerHTML = '';
+    groupedList.forEach(item => {
+        const isFiltered = activeSearchNorm && activeSearchNorm === normalizeSearchStr(item.title);
+        const safeTitle = escAttr(item.title);
+        const thumbHtml = item.imageSrc
+            ? `<img src="${item.imageSrc}" alt="${item.title}" style="width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border-color); flex-shrink: 0;">`
+            : `<div style="width: 34px; height: 34px; border-radius: 6px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;">📦</div>`;
+
+        const breakdownParts = [];
+        if (item.colaQty > 0) breakdownParts.push(`<span style="color:#fbbf24;">⏳ ${item.colaQty}</span>`);
+        if (item.terminadoQty > 0) breakdownParts.push(`<span style="color:#34d399;">✅ ${item.terminadoQty}</span>`);
+        breakdownParts.push(`<span>${item.ordersCount} ${item.ordersCount === 1 ? 'ped.' : 'peds.'}</span>`);
+
+        const card = document.createElement('div');
+        card.onclick = () => filterOrdersByPendingProduct(item.title);
+        card.title = `Clic para filtrar los pedidos que incluyen "${item.title}"`;
+        card.style.cssText = `
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 8px 11px; border-radius: 9px; cursor: pointer; transition: all 0.18s ease;
+            background: ${isFiltered ? 'rgba(0, 153, 255, 0.18)' : 'rgba(10, 12, 16, 0.7)'};
+            border: 1px solid ${isFiltered ? 'rgba(56, 189, 248, 0.7)' : 'var(--border-color)'};
+        `;
+        card.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+                ${thumbHtml}
+                <div style="min-width: 0; flex: 1;">
+                    <strong style="font-size: 12.5px; color: var(--text-primary); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.title}</strong>
+                    <div style="font-size: 11px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px;">
+                        ${breakdownParts.join(' • ')}
+                    </div>
+                </div>
+            </div>
+            <div style="text-align: right; flex-shrink: 0;">
+                <span style="display: inline-block; font-size: 14px; font-weight: 800; color: #38bdf8; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); padding: 3px 9px; border-radius: 8px;">
+                    ${item.totalQty} u.
+                </span>
+            </div>
+        `;
+        grid.appendChild(card);
+    });
+};
+
 window.renderOrdersTable = function () {
     const tbody = document.getElementById('orders-table-body');
     const cardsGrid = document.getElementById('orders-cards-grid');
@@ -5079,6 +5310,9 @@ window.renderOrdersTable = function () {
     const allOrders = appState.orders || [];
     const activeOrdersList = allOrders.filter(o => !isOrderDeleted(o));
     const deletedOrdersList = allOrders.filter(o => isOrderDeleted(o));
+
+    // Update pending delivery products summary card
+    renderPendingDeliveryProductsSummary(activeOrdersList);
 
     // Update status tab counters
     const setCounter = (id, val) => {
